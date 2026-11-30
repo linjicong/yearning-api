@@ -1,6 +1,6 @@
 - insert:
     - id: yearning
-      name: '@local/yearning-plugin'
+      name: 'dsh-plugin-yearning'
       config:
         host: 'https://yearning.example.com'
         pythonPath: ''

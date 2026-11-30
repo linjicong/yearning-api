@@ -8,7 +8,7 @@
  */
 
 window.__ModuleLoader__.load({
-  id: '@local/yearning-plugin',
+  id: 'dsh-plugin-yearning',
   factory: (require) => {
     const React = require('react');
     const { useState, useEffect, useRef, useCallback } = React;

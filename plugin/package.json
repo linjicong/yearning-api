@@ -1,9 +1,8 @@
 {
-  "name": "@local/yearning-plugin",
+  "name": "dsh-plugin-yearning",
   "version": "1.0.0",
-  "private": true,
+  "description": "Yearning SQL audit platform integration for DeepSeek Harness (DSH): yearning_* agent tools (query orders + SQL change orders through the audit workflow) and a web query workbench panel",
   "type": "module",
-  "description": "Yearning SQL audit platform integration: agent tools (query workflow) + a query workbench panel in the web GUI",
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
@@ -11,6 +10,7 @@
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./icon": "./icon.svg",
+    "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
   "files": [
@@ -19,8 +19,31 @@
     "locale",
     "icon.svg",
     "python",
-    "README.md"
+    "README.md",
+    "!**/*.pem",
+    "!**/__pycache__/",
+    "!**/*.pyc"
   ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "yearning",
+    "sql",
+    "sql-audit",
+    "database",
+    "workbench"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/linjicong/yearning-api.git",
+    "directory": "plugin"
+  },
+  "homepage": "https://github.com/linjicong/yearning-api#readme",
+  "engines": {
+    "node": ">=22.5"
+  },
   "dsh": {
     "engines": {
       "dsh": ">=0.2.2-rc.3"

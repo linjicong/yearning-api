@@ -17,7 +17,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools';
 import z from '@deepseek-ai/schemastery';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const PLUGIN_NAME = '@local/yearning-plugin';
+const PLUGIN_NAME = 'dsh-plugin-yearning';
 const ROUTE_PREFIX = '/api/yearning';
 const TOOL_NAMES = [
   'yearning_list_sources',

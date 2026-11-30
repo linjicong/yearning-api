@@ -79,7 +79,7 @@ python webapp.py --port 8080 --default-host https://yearning.example.com
 
 技术：Flask + 单文件内联前端（零外链，内网可用），复用 `yearning_api` 全部协议实现。
 
-## DeepSeek Harness（DSH）插件：@local/yearning-plugin
+## DeepSeek Harness（DSH）插件：dsh-plugin-yearning
 
 `plugin/` 目录是一个 DSH bundle，同时提供两种形态（协议层复用本仓库的 `yearning_api`，经 stdio JSON bridge 驱动）：
 
@@ -88,7 +88,7 @@ python webapp.py --port 8080 --default-host https://yearning.example.com
   在任意 DSH 会话里对话查数据/提变更单，agent 自动走状态判断→提工单→查询
 - **B · 侧边栏面板**：「Yearning 查询工作台」—— 登录（支持自动登录续期）、多查询 tab、SQL 自动补全（表/列/关键字）、库表元数据三级缓存（REST → 工单通道 SHOW TABLES 回退 → 文件缓存）、持久化查询历史+结果快照、CSV 导出、提交工单后自动轮询等批、SQL 工单区（DML/DDL 提单 + 预审核 + 我的工单列表/撤单）
 
-安装：DSH 插件管理器 `install_bundle` 指向 `plugin/` 目录即可（详见 `plugin/README.md`）。
+安装：DSH 插件管理器 `install_bundle` 安装 npm 包 `dsh-plugin-yearning`，或指向本地 `plugin/` 目录（详见 `plugin/README.md`）。
 
 > **内网自签证书**：根 CA 证书文件因安全原因不入库（`*.pem` 均被 .gitignore 排除）。若你的 Yearning 实例使用公司内部 CA，
 > 从 Windows 证书库导出根 CA 为 PEM 后放到 `plugin/python/yearning_api/` 下（或 `~/.yearning-ca.pem`）即可。
