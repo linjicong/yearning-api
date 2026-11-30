@@ -1,0 +1,7 @@
+- insert:
+    - id: yearning
+      name: '@local/yearning-plugin'
+      config:
+        host: 'https://yearning.example.com'
+        pythonPath: ''
+        enabled: true

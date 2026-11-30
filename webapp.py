@@ -1,0 +1,880 @@
+#!/usr/bin/env python
+"""Yearning 查询工作台 — 本地 Web 界面.
+
+用法:
+    python webapp.py                 # 默认 http://127.0.0.1:7860
+    python webapp.py --port 8080
+    python webapp.py --default-host https://yearning.example.com
+
+复用 yearning_api 客户端；token 与 CLI 共享 ~/.yearning-cli.json。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+from flask import Flask, jsonify, request  # noqa: E402
+
+from yearning_api.client import YearningClient  # noqa: E402
+
+APP = Flask(__name__)
+
+CONF_PATH = Path.home() / ".yearning-cli.json"
+DEFAULT_HOST = "https://yearning.example.com"
+
+# 进程内客户端（登录后填充）
+CLIENT: YearningClient | None = None
+CLIENT_LOCK_TS = 0.0
+
+# 会话内查询历史（前端也可自己存，这里服务端留一份便于 /api/history）
+HISTORY: list[dict] = []
+
+STATE_KEYS = ("host", "token", "user", "real_name")
+
+
+def _load_conf() -> dict:
+    try:
+        if CONF_PATH.exists():
+            return json.loads(CONF_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
+def _save_conf(st: dict) -> None:
+    try:
+        CONF_PATH.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _client() -> YearningClient | None:
+    global CLIENT
+    if CLIENT is not None and CLIENT.token:
+        return CLIENT
+    conf = _load_conf()
+    host = conf.get("host")
+    token = conf.get("token")
+    if host and token:
+        CLIENT = YearningClient(host=host, token=token)
+        CLIENT.user = conf.get("user", "")
+        CLIENT.real_name = conf.get("real_name", "")
+        return CLIENT
+    return None
+
+
+def _require_client():
+    c = _client()
+    if c is None:
+        return None, (jsonify({"error": "未登录", "code": 401}), 401)
+    return c, None
+
+
+def _err(e: Exception) -> tuple:
+    msg = str(e)
+    if "401" in msg or "未授权" in msg:
+        return jsonify({"error": "登录已过期，请重新登录", "code": 401, "detail": msg}), 200
+    return jsonify({"error": msg, "code": 500}), 200
+
+
+# ---------------- 页面 ----------------
+
+
+@APP.get("/")
+def index():
+    return PAGE
+
+
+# ---------------- API ----------------
+
+
+@APP.get("/api/state")
+def state():
+    c = _client()
+    if c is None:
+        return jsonify({"logged_in": False, "default_host": DEFAULT_HOST})
+    try:
+        audit = c.is_query_audit()
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"logged_in": True, "host": c.host, "user": c.user,
+                        "real_name": c.real_name, "error": f"实例连接失败: {e}",
+                        "default_host": DEFAULT_HOST})
+    try:
+        valid = c.query_status()
+    except Exception:
+        valid = None
+    return jsonify({
+        "logged_in": True, "host": c.host, "user": c.user, "real_name": c.real_name,
+        "audit": audit, "query_valid": valid, "default_host": DEFAULT_HOST,
+    })
+
+
+@APP.post("/api/login")
+def login():
+    global CLIENT
+    body = request.get_json(force=True, silent=True) or {}
+    host = (body.get("host") or DEFAULT_HOST).strip().rstrip("/")
+    username = (body.get("username") or "").strip()
+    password = body.get("password") or ""
+    ldap = bool(body.get("ldap"))
+    if not username or not password:
+        return jsonify({"error": "用户名和密码不能为空"}), 200
+    c = YearningClient(host=host)
+    try:
+        payload = c.login(username, password, ldap=ldap)
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": f"登录失败: {e}"}), 200
+    CLIENT = c
+    _save_conf({"host": host, "token": c.token, "user": c.user, "real_name": c.real_name})
+    return jsonify({"ok": True, "user": c.user, "real_name": c.real_name, "host": host,
+                    "is_record": payload.get("is_record")})
+
+
+@APP.post("/api/logout")
+def logout():
+    global CLIENT
+    CLIENT = None
+    conf = _load_conf()
+    conf.pop("token", None)
+    _save_conf(conf)
+    return jsonify({"ok": True})
+
+
+@APP.get("/api/sources")
+def sources():
+    c, e = _require_client()
+    if e:
+        return e
+    try:
+        data = c.sources("query")
+    except Exception as ex:  # noqa: BLE001
+        return _err(ex)
+    return jsonify({"data": data})
+
+
+@APP.get("/api/schemas")
+def schemas():
+    c, e = _require_client()
+    if e:
+        return e
+    sid = request.args.get("source_id", "")
+    if not sid:
+        return jsonify({"error": "source_id 不能为空"}), 200
+    try:
+        data = c.schemas(sid)
+    except Exception as ex:  # noqa: BLE001
+        return _err(ex)
+    return jsonify({"data": data})
+
+
+@APP.post("/api/apply")
+def apply():
+    c, e = _require_client()
+    if e:
+        return e
+    body = request.get_json(force=True, silent=True) or {}
+    sid = body.get("source_id") or ""
+    text = body.get("text") or "Web 工作台申请查询"
+    export = 1 if body.get("export") else 0
+    if not sid:
+        return jsonify({"error": "source_id 不能为空"}), 200
+    try:
+        resp = c.apply_query_order(sid, text=text, export=export)
+    except Exception as ex:  # noqa: BLE001
+        return _err(ex)
+    return jsonify({"ok": True, "message": str(resp)})
+
+
+@APP.get("/api/status")
+def status():
+    c, e = _require_client()
+    if e:
+        return e
+    try:
+        audit = c.is_query_audit()
+        valid = c.query_status()
+    except Exception as ex:  # noqa: BLE001
+        return _err(ex)
+    return jsonify({"audit": audit, "query_valid": valid})
+
+
+@APP.post("/api/query")
+def query():
+    c, e = _require_client()
+    if e:
+        return e
+    body = request.get_json(force=True, silent=True) or {}
+    sid = body.get("source_id") or ""
+    schema = body.get("schema") or ""
+    sql = (body.get("sql") or "").strip()
+    wait_audit = float(body.get("wait_audit") or 0)
+    if not sid or not schema or not sql:
+        return jsonify({"error": "source_id / schema / sql 均不能为空"}), 200
+    t0 = time.time()
+    try:
+        r = c.execute(sid, sql, schema, timeout=180.0, wait_audit=wait_audit)
+    except Exception as ex:  # noqa: BLE001
+        return jsonify({"error": f"查询执行失败: {ex}", "hint": "若提示连接被中止，"
+                        "通常是查询工单未获批准或已过期，请先提交工单并等待批准。"}), 200
+    elapsed = time.time() - t0
+    HISTORY.insert(0, {
+        "ts": time.strftime("%H:%M:%S"), "sql": sql[:200], "schema": schema,
+        "query_time": r.get("query_time"), "rows": sum(len(x["data"]) for x in r.get("results", [])),
+    })
+    del HISTORY[50:]
+    out = dict(r)
+    out["elapsed"] = round(elapsed, 2)
+    return jsonify(out)
+
+
+@APP.post("/api/end")
+def end():
+    c, e = _require_client()
+    if e:
+        return e
+    try:
+        resp = c.end_query_order()
+    except Exception as ex:  # noqa: BLE001
+        return _err(ex)
+    return jsonify({"ok": True, "message": str(resp)})
+
+
+@APP.get("/api/history")
+def history():
+    return jsonify({"data": HISTORY})
+
+
+# ---------------- 单页前端（零外链） ----------------
+
+PAGE = r"""<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yearning 查询工作台</title>
+<style>
+:root{
+  --bg:#0f1419; --panel:#161d27; --panel2:#1b2430; --border:#2a3546;
+  --text:#d5dce6; --muted:#7b8a9d; --accent:#3b82f6; --accent2:#60a5fa;
+  --ok:#34d399; --warn:#fbbf24; --err:#f87171; --mono:'Cascadia Code',Consolas,monospace;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+body{background:var(--bg); color:var(--text); font:14px/1.6 -apple-system,'Segoe UI',
+  'Microsoft YaHei',sans-serif; min-height:100vh}
+button{cursor:pointer; border:1px solid var(--border); background:var(--panel2); color:var(--text);
+  padding:6px 14px; border-radius:6px; font-size:13px; transition:.15s}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+button.primary:hover{background:var(--accent2)}
+button:disabled{opacity:.45; cursor:not-allowed}
+input,select,textarea{background:var(--panel2); border:1px solid var(--border); color:var(--text);
+  padding:7px 10px; border-radius:6px; font-size:13px; outline:none; width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+textarea{font-family:var(--mono); font-size:13px; line-height:1.5; resize:vertical}
+.badge{display:inline-block; padding:2px 10px; border-radius:99px; font-size:12px; font-weight:500}
+.badge.ok{background:rgba(52,211,153,.15); color:var(--ok)}
+.badge.warn{background:rgba(251,191,36,.15); color:var(--warn)}
+.badge.err{background:rgba(248,113,113,.15); color:var(--err)}
+.badge.muted{background:rgba(123,138,157,.15); color:var(--muted)}
+/* 布局 */
+#topbar{display:flex; align-items:center; gap:14px; padding:10px 18px;
+  background:var(--panel); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:10}
+#topbar .title{font-weight:700; font-size:15px}
+#topbar .spacer{flex:1}
+#topbar .meta{color:var(--muted); font-size:12px}
+#main{display:flex; min-height:calc(100vh - 46px)}
+#left{width:280px; min-width:220px; border-right:1px solid var(--border);
+  padding:14px; display:flex; flex-direction:column; gap:10px; background:var(--panel)}
+#right{flex:1; padding:14px 18px; display:flex; flex-direction:column; gap:12px; overflow:auto}
+/* 登录卡 */
+#login-wrap{display:flex; align-items:center; justify-content:center; min-height:calc(100vh - 46px)}
+#login-card{width:360px; background:var(--panel); border:1px solid var(--border);
+  border-radius:10px; padding:28px; display:flex; flex-direction:column; gap:14px}
+#login-card h2{font-size:17px}
+#login-card label{font-size:12px; color:var(--muted); display:block; margin-bottom:4px}
+/* 数据源 */
+.src-card{border:1px solid var(--border); border-radius:8px; padding:10px 12px; cursor:pointer;
+  background:var(--panel2); transition:.15s}
+.src-card:hover{border-color:var(--accent)}
+.src-card.active{border-color:var(--accent); background:rgba(59,130,246,.12)}
+.src-card .name{font-weight:600}
+.src-card .sub{color:var(--muted); font-size:11px; margin-top:2px; word-break:break-all}
+/* 状态条 */
+#statusbar{display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+  background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px 14px}
+#statusbar .item{display:flex; align-items:center; gap:6px; font-size:13px}
+/* 查询区 */
+#querybox{background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px}
+#querybox .row{display:flex; gap:10px; margin-bottom:10px; align-items:center}
+#querybox .row select{width:220px}
+#sql-editor{min-height:120px}
+#query-actions{display:flex; gap:10px; margin-top:10px; align-items:center; flex-wrap:wrap}
+/* 结果 */
+#resultbox{background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px}
+#result-tabs{display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap}
+#result-tabs .tab{padding:4px 12px; border-radius:6px; border:1px solid var(--border);
+  font-size:12px; cursor:pointer; background:var(--panel2)}
+#result-tabs .tab.active{border-color:var(--accent); color:var(--accent2)}
+.tbl-wrap{overflow:auto; max-height:480px; border:1px solid var(--border); border-radius:6px}
+table{border-collapse:collapse; width:100%; font-size:12.5px; font-family:var(--mono)}
+th,td{border-bottom:1px solid var(--border); padding:5px 10px; text-align:left; white-space:nowrap;
+  max-width:420px; overflow:hidden; text-overflow:ellipsis}
+th{background:var(--panel2); position:sticky; top:0; cursor:pointer; user-select:none}
+td:hover{overflow:visible; white-space:normal}
+td:active{user-select:all}
+#result-meta{color:var(--muted); font-size:12px; margin-top:8px; display:flex; gap:14px; flex-wrap:wrap}
+/* 历史 */
+#historybox{background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px 12px}
+#historybox h4{font-size:12px; color:var(--muted); margin-bottom:6px}
+.hitem{display:flex; gap:10px; font-size:12px; padding:5px 4px; border-radius:4px; cursor:pointer}
+.hitem:hover{background:var(--panel2)}
+.hitem .ts{color:var(--muted); min-width:60px}
+.hitem .sql{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-family:var(--mono); font-size:11.5px}
+.hitem .ms{color:var(--muted)}
+/* toast */
+#toast{position:fixed; top:60px; right:18px; z-index:100; display:flex; flex-direction:column; gap:8px}
+.toast{background:var(--panel); border:1px solid var(--border); border-left:3px solid var(--accent);
+  border-radius:6px; padding:10px 14px; min-width:260px; max-width:420px; font-size:13px;
+  box-shadow:0 4px 16px rgba(0,0,0,.4); animation:slidein .2s}
+.toast.ok{border-left-color:var(--ok)}
+.toast.err{border-left-color:var(--err)}
+.toast.warn{border-left-color:var(--warn)}
+@keyframes slidein{from{transform:translateX(30px); opacity:0} to{transform:none; opacity:1}}
+.poll-dot{display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--warn);
+  animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:.4} 50%{opacity:1}}
+.hidden{display:none!important}
+.section-title{font-size:12px; color:var(--muted); margin:4px 0 2px; letter-spacing:.5px}
+#applybox{background:var(--panel); border:1px dashed var(--border); border-radius:8px; padding:10px 12px}
+#applybox .row{display:flex; gap:8px; margin-top:8px; align-items:center}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <span class="title">🧭 Yearning 查询工作台</span>
+  <span id="tb-meta" class="meta"></span>
+  <span class="spacer"></span>
+  <span id="tb-user" class="meta"></span>
+  <button id="btn-logout" class="hidden">退出登录</button>
+</div>
+
+<!-- 登录页 -->
+<div id="login-wrap" class="hidden">
+  <div id="login-card">
+    <h2>登录 Yearning</h2>
+    <div><label>实例地址</label><input id="lg-host" placeholder="https://yearning.example.com"></div>
+    <div><label>用户名</label><input id="lg-user" autocomplete="username"></div>
+    <div><label>密码</label><input id="lg-pass" type="password" autocomplete="current-password"></div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="lg-ldap" style="width:auto"><label for="lg-ldap"
+        style="margin:0; color:var(--text); font-size:13px">LDAP 登录</label>
+    </div>
+    <button id="btn-login" class="primary" style="padding:9px">登 录</button>
+    <div id="lg-err" style="color:var(--err); font-size:12px"></div>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div id="main" class="hidden">
+  <div id="left">
+    <div class="section-title">数据源（有权限的查询源）</div>
+    <div id="src-list" style="display:flex;flex-direction:column;gap:8px;overflow:auto"></div>
+    <button id="btn-refresh-src">刷新数据源</button>
+    <div id="applybox">
+      <div class="section-title">查询工单</div>
+      <input id="ap-text" placeholder="工单说明（选填）">
+      <div class="row">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin:0">
+          <input type="checkbox" id="ap-export" style="width:auto"> 申请导出
+        </label>
+      </div>
+      <div class="row">
+        <button id="btn-apply" class="primary" style="flex:1">提交查询工单</button>
+      </div>
+      <div class="row">
+        <button id="btn-poll" style="flex:1">轮询等待批准</button>
+        <button id="btn-end">结束工单</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="right">
+    <div id="statusbar">
+      <div class="item"><span>查询审核:</span> <span id="st-audit">-</span></div>
+      <div class="item"><span>当前工单:</span> <span id="st-order">-</span></div>
+      <div class="item hidden" id="st-polling"><span class="poll-dot"></span>
+        <span>等待批准中…</span></div>
+    </div>
+
+    <div id="querybox">
+      <div class="row">
+        <select id="q-schema"><option value="">选择数据源后加载库…</option></select>
+        <span id="q-src" class="meta" style="font-size:12px"></span>
+      </div>
+      <textarea id="sql-editor" placeholder="SELECT …（请自行加 LIMIT）" spellcheck="false"></textarea>
+      <div id="query-actions">
+        <button id="btn-run" class="primary">▶ 执行查询</button>
+        <span id="run-meta" class="meta" style="font-size:12px"></span>
+      </div>
+    </div>
+
+    <div id="resultbox" class="hidden">
+      <div id="result-tabs"></div>
+      <div class="tbl-wrap"><table id="result-tbl"><thead></thead><tbody></tbody></table></div>
+      <div id="result-meta"></div>
+      <div style="margin-top:8px"><button id="btn-csv">导出 CSV</button></div>
+    </div>
+
+    <div id="historybox">
+      <h4>查询历史（本次会话）</h4>
+      <div id="history-list"><div class="meta" style="font-size:12px">暂无</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+
+let curSource = null;      // {source, id_c, source_id}
+let curResults = [];       // [{field, data}]
+let curResultIdx = 0;
+let pollTimer = null;
+
+function toast(msg, kind="info", ms=3800){
+  const t = document.createElement("div");
+  t.className = "toast " + (kind === "info" ? "" : kind);
+  t.textContent = msg;
+  $("#toast").appendChild(t);
+  setTimeout(() => t.remove(), ms);
+}
+
+async function api(path, opts){
+  const r = await fetch(path, opts);
+  let j = null;
+  try { j = await r.json(); } catch(e){}
+  if (r.status === 401 || (j && j.code === 401)){
+    showLogin("登录已过期，请重新登录");
+    throw new Error(j ? j.error : "未登录");
+  }
+  return j || {};
+}
+
+function showLogin(msg){
+  $("#login-wrap").classList.remove("hidden");
+  $("#main").classList.add("hidden");
+  $("#btn-logout").classList.add("hidden");
+  $("#tb-user").textContent = "";
+  stopPoll();
+  if (msg) $("#lg-err").textContent = msg;
+}
+
+function showMain(){
+  $("#login-wrap").classList.add("hidden");
+  $("#main").classList.remove("hidden");
+  $("#btn-logout").classList.remove("hidden");
+}
+
+// ---------- 登录 ----------
+
+async function tryAutoLogin(){
+  const st = await api("/api/state");
+  $("#lg-host").value = st.default_host || "https://yearning.example.com";
+  if (!st.logged_in) { showLogin(); return; }
+  showMain();
+  $("#tb-user").textContent = `${st.user}${st.real_name ? " · " + st.real_name : ""}`;
+  $("#tb-meta").textContent = st.host;
+  if (st.error) toast(st.error, "err", 6000);
+  await refreshAll();
+}
+
+$("#btn-login").onclick = async () => {
+  const btn = $("#btn-login");
+  btn.disabled = true; btn.textContent = "登录中…";
+  $("#lg-err").textContent = "";
+  try{
+    const j = await api("/api/login", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        host: $("#lg-host").value, username: $("#lg-user").value,
+        password: $("#lg-pass").value, ldap: $("#lg-ldap").checked,
+      }),
+    });
+    if (j.error){ $("#lg-err").textContent = j.error; return; }
+    $("#lg-pass").value = "";
+    showMain();
+    $("#tb-user").textContent = `${j.user}${j.real_name ? " · " + j.real_name : ""}`;
+    $("#tb-meta").textContent = j.host;
+    toast(`登录成功：${j.user}`, "ok");
+    await refreshAll();
+  }catch(e){
+    $("#lg-err").textContent = String(e.message || e);
+  }finally{
+    btn.disabled = false; btn.textContent = "登 录";
+  }
+};
+
+$("#lg-pass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btn-login").click(); });
+
+$("#btn-logout").onclick = async () => {
+  await api("/api/logout", {method: "POST"});
+  location.reload();
+};
+
+// ---------- 状态与数据源 ----------
+
+async function refreshAll(){
+  await Promise.all([refreshStatus(), refreshSources()]);
+}
+
+async function refreshStatus(){
+  const j = await api("/api/status");
+  if (j.error){ toast(j.error, "err"); return; }
+  const audit = j.audit || {};
+  $("#st-audit").innerHTML = audit.status
+    ? '<span class="badge warn">开 · 查询需工单</span>'
+    : '<span class="badge ok">关 · 直接可查</span>';
+  renderOrderState(j.query_valid, audit.status);
+}
+
+function renderOrderState(valid, auditOn){
+  const el = $("#st-order");
+  if (valid === null || valid === undefined){ el.innerHTML = '<span class="badge muted">未知</span>'; return; }
+  if (valid === false){
+    el.innerHTML = '<span class="badge ok">已批准 · 可查询</span>';
+  } else if (auditOn){
+    el.innerHTML = '<span class="badge warn">无有效工单 · 需申请</span>';
+  } else {
+    el.innerHTML = '<span class="badge ok">无需工单</span>';
+  }
+}
+
+async function refreshSources(){
+  const j = await api("/api/sources");
+  const box = $("#src-list");
+  box.innerHTML = "";
+  if (j.error){ toast(j.error, "err"); return; }
+  const data = j.data || [];
+  if (!data.length){ box.innerHTML = '<div class="meta" style="font-size:12px">无可用数据源</div>'; return; }
+  // 恢复选中
+  let restored = false;
+  for (const s of data){
+    const card = document.createElement("div");
+    card.className = "src-card" + (curSource && curSource.source_id === s.source_id ? " active" : "");
+    if (curSource && curSource.source_id === s.source_id) restored = true;
+    card.innerHTML = `<div class="name">${esc(s.source)}</div>
+      <div class="sub">${esc(s.id_c || s.idc || "")}</div>
+      <div class="sub">${esc(s.source_id)}</div>`;
+    card.onclick = () => selectSource(s, card);
+    box.appendChild(card);
+  }
+  if (!restored) curSource = null;
+}
+
+function selectSource(s, card){
+  curSource = s;
+  $$(".src-card").forEach(c => c.classList.remove("active"));
+  card.classList.add("active");
+  $("#q-src").textContent = `${s.source} · ${s.source_id}`;
+  loadSchemas(s.source_id);
+}
+
+async function loadSchemas(sid){
+  const sel = $("#q-schema");
+  sel.innerHTML = '<option value="">加载中…</option>';
+  const j = await api("/api/schemas?source_id=" + encodeURIComponent(sid));
+  sel.innerHTML = "";
+  if (j.error){ sel.innerHTML = '<option value="">加载失败</option>'; toast(j.error, "err"); return; }
+  const list = j.data || [];
+  if (!list.length){ sel.innerHTML = '<option value="">（无库）</option>'; return; }
+  for (const d of list){
+    const o = document.createElement("option");
+    o.value = o.textContent = d;
+    sel.appendChild(o);
+  }
+}
+
+$("#btn-refresh-src").onclick = refreshSources;
+
+// ---------- 工单 ----------
+
+$("#btn-apply").onclick = async () => {
+  if (!curSource){ toast("请先在左侧选择数据源", "warn"); return; }
+  const btn = $("#btn-apply");
+  btn.disabled = true;
+  try{
+    const j = await api("/api/apply", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        source_id: curSource.source_id, text: $("#ap-text").value,
+        export: $("#ap-export").checked,
+      }),
+    });
+    if (j.error){ toast(j.error, "err"); return; }
+    toast(j.message || "工单已提交", "ok");
+    await refreshStatus();
+  } finally { btn.disabled = false; }
+};
+
+$("#btn-end").onclick = async () => {
+  const j = await api("/api/end", {method: "POST"});
+  if (j.error){ toast(j.error, "err"); return; }
+  toast(j.message || "工单已结束", "ok");
+  await refreshStatus();
+};
+
+$("#btn-poll").onclick = () => {
+  if (pollTimer){ stopPoll(); return; }
+  startPoll();
+};
+
+function startPoll(){
+  $("#btn-poll").textContent = "停止轮询";
+  $("#st-polling").classList.remove("hidden");
+  const tick = async () => {
+    try{
+      const j = await api("/api/status");
+      if (j.error) return;
+      if (j.query_valid === false){
+        stopPoll();
+        toast("工单已批准，可以查询了！", "ok");
+        renderOrderState(false, (j.audit || {}).status);
+      } else {
+        renderOrderState(j.query_valid, (j.audit || {}).status);
+      }
+    }catch(e){}
+  };
+  pollTimer = setInterval(tick, 5000);
+  tick();
+}
+
+function stopPoll(){
+  if (pollTimer){ clearInterval(pollTimer); pollTimer = null; }
+  $("#btn-poll").textContent = "轮询等待批准";
+  $("#st-polling").classList.add("hidden");
+}
+
+// ---------- 查询 ----------
+
+$("#btn-run").onclick = async () => {
+  if (!curSource){ toast("请先在左侧选择数据源", "warn"); return; }
+  const schema = $("#q-schema").value;
+  if (!schema){ toast("请选择库（schema）", "warn"); return; }
+  const sql = $("#sql-editor").value.trim();
+  if (!sql){ toast("SQL 不能为空", "warn"); return; }
+  await runQuery(sql, schema);
+};
+
+async function runQuery(sql, schema){
+  const btn = $("#btn-run");
+  btn.disabled = true; btn.textContent = "查询中…";
+  $("#run-meta").textContent = "";
+  try{
+    const j = await api("/api/query", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({source_id: curSource.source_id, schema, sql}),
+    });
+    if (j.error){
+      toast(j.error, "err", 6000);
+      if (j.hint) toast(j.hint, "warn", 7000);
+      return;  // 保留上次成功结果不清空
+    }
+    if (j.status){
+      toast("查询工单已失效，请重新提交工单", "warn", 6000);
+      await refreshStatus();
+      return;
+    }
+    curResults = j.results || [];
+    curResultIdx = 0;
+    renderResults(j);
+    await refreshStatus();
+    loadHistory();
+  } catch(e){
+    toast("请求失败: " + e.message, "err");
+  } finally {
+    btn.disabled = false; btn.textContent = "▶ 执行查询";
+  }
+}
+
+function renderResults(j){
+  const box = $("#resultbox");
+  box.classList.remove("hidden");
+  const tabs = $("#result-tabs");
+  tabs.innerHTML = "";
+  if (!curResults.length){
+    tabs.innerHTML = '<span class="meta" style="font-size:12px">无结果集</span>';
+    $("#result-tbl").querySelector("thead").innerHTML = "";
+    $("#result-tbl").querySelector("tbody").innerHTML = "";
+    $("#result-meta").innerHTML = "";
+    return;
+  }
+  curResults.forEach((r, i) => {
+    const t = document.createElement("span");
+    t.className = "tab" + (i === 0 ? " active" : "");
+    t.textContent = `结果 ${i+1}（${r.data.length} 行）`;
+    t.onclick = () => {
+      curResultIdx = i;
+      $$("#result-tabs .tab").forEach((x, k) => x.classList.toggle("active", k === i));
+      renderTable();
+    };
+    tabs.appendChild(t);
+  });
+  renderTable();
+  const totalRows = curResults.reduce((a, r) => a + r.data.length, 0);
+  $("#result-meta").innerHTML =
+    `<span>耗时 ${j.query_time ?? "-"} ms</span><span>结果集 ${curResults.length} 个</span>` +
+    `<span>共 ${totalRows} 行</span>` +
+    (j.export ? '<span class="badge ok">可导出</span>' : "");
+}
+
+function renderTable(){
+  const r = curResults[curResultIdx];
+  if (!r) return;
+  const thead = $("#result-tbl").querySelector("thead");
+  const tbody = $("#result-tbl").querySelector("tbody");
+  thead.innerHTML = "";
+  tbody.innerHTML = "";
+  const trh = document.createElement("tr");
+  for (const f of r.field){
+    const th = document.createElement("th");
+    th.textContent = f;
+    trh.appendChild(th);
+  }
+  thead.appendChild(trh);
+  const MAXROWS = 500;
+  r.data.slice(0, MAXROWS).forEach(row => {
+    const tr = document.createElement("tr");
+    for (const f of r.field){
+      const td = document.createElement("td");
+      const v = row[f];
+      td.textContent = v === null || v === undefined ? "NULL" : String(v);
+      td.title = td.textContent;
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  });
+  if (r.data.length > MAXROWS){
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = r.field.length;
+    td.style.color = "var(--muted)";
+    td.textContent = `仅显示前 ${MAXROWS} 行（共 ${r.data.length} 行，导出 CSV 含全部）`;
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+}
+
+// 单元格点击复制
+$("#result-tbl").addEventListener("click", (e) => {
+  const td = e.target.closest("td");
+  if (!td) return;
+  const text = td.textContent;
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(
+    () => toast("已复制: " + text.slice(0, 60), "ok", 1500),
+    () => {});
+});
+
+// ---------- CSV 导出 ----------
+
+$("#btn-csv").onclick = () => {
+  const r = curResults[curResultIdx];
+  if (!r || !r.data.length){ toast("当前无结果可导出", "warn"); return; }
+  const cols = r.field;
+  const lines = [cols.map(csvCell).join(",")];
+  for (const row of r.data) lines.push(cols.map(c => csvCell(row[c])).join(","));
+  const blob = new Blob(["\ufeff" + lines.join("\r\n")], {type: "text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 17);
+  a.download = `yearning_${stamp}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+function csvCell(v){
+  if (v === null || v === undefined) return "";
+  const s = String(v);
+  if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+
+// ---------- 历史 ----------
+
+async function loadHistory(){
+  const j = await api("/api/history");
+  const box = $("#history-list");
+  box.innerHTML = "";
+  const data = j.data || [];
+  if (!data.length){ box.innerHTML = '<div class="meta" style="font-size:12px">暂无</div>'; return; }
+  for (const h of data){
+    const el = document.createElement("div");
+    el.className = "hitem";
+    el.innerHTML = `<span class="ts">${h.ts}</span><span class="sql">${esc(h.sql)}</span>` +
+      `<span class="ms">${h.rows}行/${h.query_time}ms</span>`;
+    el.title = h.sql;
+    el.onclick = () => {
+      $("#sql-editor").value = h.sql;
+      if (h.schema){
+        const sel = $("#q-schema");
+        if (![...sel.options].some(o => o.value === h.schema)){
+          const o = document.createElement("option");
+          o.value = o.textContent = h.schema;
+          sel.appendChild(o);
+        }
+        sel.value = h.schema;
+      }
+      $("#sql-editor").focus();
+    };
+    box.appendChild(el);
+  }
+}
+
+function esc(s){
+  return String(s ?? "").replace(/[&<>"']/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+// Ctrl+Enter 执行
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !$("#main").classList.contains("hidden")){
+    e.preventDefault();
+    $("#btn-run").click();
+  }
+});
+
+tryAutoLogin();
+</script>
+</body>
+</html>
+"""
+
+
+def main() -> None:
+    global DEFAULT_HOST
+    parser = argparse.ArgumentParser(description="Yearning 查询工作台 Web 界面")
+    parser.add_argument("--port", type=int, default=7860)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--default-host", default=DEFAULT_HOST,
+                        help="登录页默认实例地址")
+    args = parser.parse_args()
+
+    DEFAULT_HOST = args.default_host
+
+    print(f"* Yearning 查询工作台: http://{args.host}:{args.port}", flush=True)
+    print(f"* 默认实例地址: {DEFAULT_HOST}", flush=True)
+    APP.run(host=args.host, port=args.port, debug=False)
+
+
+if __name__ == "__main__":
+    main()

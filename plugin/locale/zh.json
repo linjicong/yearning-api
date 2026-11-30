@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Yearning 查询工作台",
+    "description": "在 DSH 侧边栏查询 Yearning 数据源：提交查询工单、轮询批准、执行 SQL 并导出结果；同时为 agent 提供 yearning_* 工具。默认实例 https://yearning.example.com。"
+  }
+}

@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+
+# 内网证书与本地凭据（不入库：clone 后按 README 指引自备）
+*.pem
+
+# 本地状态文件
+.yearning-*.json
+_login.json
+_t*.json
+
+# 临时
+*.log
+.DS_Store

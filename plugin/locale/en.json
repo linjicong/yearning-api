@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Yearning query workbench",
+    "description": "Query Yearning data sources from the DSH sidebar: submit query orders, poll for approval, run SQL, and export results. Also provides yearning_* agent tools. Default instance https://yearning.example.com."
+  }
+}
