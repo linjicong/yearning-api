@@ -15,3 +15,6 @@ _t*.json
 # 临时
 *.log
 .DS_Store
+
+# 前端构建依赖（仅构建期，产物 lib/client.js 已入库）
+node_modules/

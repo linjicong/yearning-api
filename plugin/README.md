@@ -45,3 +45,11 @@ token 存在 `~/.yearning-cli.json`，与 yearning-cli / webapp 共享；JWT 8 �
 
 - 仅支持 Yearning 3.x 协议（v4 为新架构，不兼容）
 - 查询工单批准需审批人在 Yearning Web 端操作；面板可轮询检测
+
+## 开发 / 构建
+
+客户端源码在 `src/`，SQL 编辑器使用 CodeMirror 6。**改完 `src/` 后必须**
+`cd plugin && npm run build`，由 esbuild 把依赖内联并重新生成 `lib/client.js`
+（产物是单文件，运行时不依赖构建期 devDependencies）。构建后在 DSH 里刷新
+界面（F5）即可看到更新；不要手改 `lib/client.js`。
+
