@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-yearning",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Yearning SQL audit platform integration for DeepSeek Harness (DSH): yearning_* agent tools (query orders + SQL change orders through the audit workflow) and a web query workbench panel",
   "type": "module",
   "main": "lib/index.js",

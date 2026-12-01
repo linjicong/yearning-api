@@ -23,16 +23,91 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
-# 强制 stdout/stderr 为 UTF-8（DSH Host spawn 的子进程无 PYTHONIOENCODING，
-# 中文 Windows locale 是 cp936，会导致中文 JSON 输出乱码）
-if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
-    sys.stdout.reconfigure(encoding="utf-8")
-if sys.stderr.encoding and sys.stderr.encoding.lower() not in ("utf-8", "utf8"):
-    sys.stderr.reconfigure(encoding="utf-8")
+# 孤立代理（U+D800–U+DFFF）无法编码成 UTF-8。上游脏数据若带进来，会让整行 JSON
+# 输出或 xlsx 保存直接失败（openpyxl 以 utf-8 严格编码）。统一换成 U+FFFD：
+# 损坏可见，但不中断 stdio 协议与导出。
+_LONE_SURROGATE_RE = re.compile("[\ud800-\udfff]")
+
+
+def _safe_text(s: str) -> str:
+    """把字符串中的孤立代理换成 U+FFFD，其余字符原样保留。"""
+    return _LONE_SURROGATE_RE.sub("\ufffd", s)
+
+
+# ---------------- 时间戳格式化（与 client.js 的 tryFormatTs 规则一致） ----------------
+# Yearning/Go 后端把 MySQL 时间字段回成 Protobuf Timestamp 字符串
+# `Timestamp(seconds=1787310814, nanoseconds=0)`，界面表格会转成本地可读时间，
+# 但导出曾把裸值写进文件。这里在**写文件的一端**再做一次同样的转换：
+#   * 前端 bundle 可能尚未重建（改 client.js 需要重建 Web 产物），服务端兜底后
+#     Excel 立刻正确；
+#   * 两边都转也不会出问题 —— 已格式化的文本不再匹配下列规则，保持原样（幂等）。
+_TS_NAME_RE = re.compile(r"(time|date|_at$|^at$|^ts$|created|updated|expire|approve)",
+                         re.I)
+_PROTO_TS_RE = re.compile(r"^Timestamp\(seconds=(\d+)(?:,\s*nanoseconds=(\d+))?\)$",
+                          re.I)
+
+
+def _fmt_local(ms: int) -> str:
+    """本地时区的 '2024/6/1 08:12:05'，与浏览器 toLocaleString('zh-CN') 对齐。"""
+    dt = datetime.fromtimestamp(ms / 1000)
+    return (f"{dt.year}/{dt.month}/{dt.day} "
+            f"{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}")
+
+
+def _try_format_ts(name: str, raw):
+    """命中时间戳规则返回本地可读文本，否则返回 None（调用方保持原值）。"""
+    if raw is None or raw is True or raw is False:
+        return None
+    s = raw if isinstance(raw, str) else str(raw)
+    s = s.strip()
+    m = _PROTO_TS_RE.match(s)
+    if m:
+        nanos = int(m.group(2) or 0)
+        return _fmt_local(int(m.group(1)) * 1000 + nanos // 1_000_000)
+    # 裸数字 unix 秒/毫秒 —— 仅列名含时间语义才转，避免误转订单号等大数字
+    if _TS_NAME_RE.search(str(name)) and re.fullmatch(r"\d{10,13}", s):
+        ms = int(s) * 1000 if len(s) == 10 else int(s)
+        dt = datetime.fromtimestamp(ms / 1000)
+        if 1971 < dt.year < 2100:
+            return _fmt_local(ms)
+    return None
+
+
+def _configure_stdio() -> None:
+    """把 stdio 固定成 UTF-8，与 Host(Node) 的读写保持一致。
+
+    Host 用 ``stdin.write(JSON.stringify(...))`` 写 UTF-8 字节，读 stdout 也按
+    UTF-8 解码。但子进程 stdio 默认跟随 locale（中文 Windows 为 GBK），errors
+    默认是 surrogateescape —— 此前只改了 stdout/stderr，**漏了 stdin**，于是
+    daemon 里 ``for line in sys.stdin`` 把 UTF-8 中文按 GBK 解码：多数情况变成
+    静默乱码（工单说明、中文 SQL 字面量都会被打坏），GBK 解不掉的落单字节则
+    变成孤立代理 ``\\udcXX``，写进单元格后 openpyxl 编码失败：
+
+        'utf-8' codec can't encode character '\\udca6' in position 4:
+        surrogates not allowed
+    """
+    for stream, errors in ((sys.stdin, "strict"),
+                           (sys.stdout, "strict"),
+                           (sys.stderr, "backslashreplace")):
+        if stream is None or not hasattr(stream, "reconfigure"):
+            continue
+        try:
+            enc = (getattr(stream, "encoding", "") or "").replace("-", "").lower()
+            if enc == "utf8" and getattr(stream, "errors", "") == errors:
+                continue
+            stream.reconfigure(encoding="utf-8", errors=errors)
+        except (AttributeError, ValueError, OSError):
+            # 非常规流（如被替换过的 sys.stdout）：保持原样，不影响主流程
+            pass
+
+
+_configure_stdio()
 
 # 定位 yearning_api：插件包内 python/ 目录优先，其次工作区
 _HERE = Path(__file__).parent
@@ -91,7 +166,7 @@ def out(ok: bool, payload=None, error: str = "", text: str = ""):
     if _SINK is not None:
         _SINK(msg)
         sys.exit(0 if ok else 1)
-    print(json.dumps(msg, ensure_ascii=False, default=str))
+    print(_safe_text(json.dumps(msg, ensure_ascii=False, default=str)))
     sys.exit(0 if ok else 1)
 
 
@@ -500,14 +575,30 @@ def main(retried: bool = False) -> None:
                     from openpyxl import Workbook
                 except ImportError:
                     out(False, error="openpyxl 未安装: pip install openpyxl")
-                field = body.get("field") or []
+                field = [_safe_text(str(f)) for f in (body.get("field") or [])]
                 data = body.get("data") or []
+                for row in data:
+                    if not isinstance(row, dict):
+                        out(False, error=f"xlsx data 每行必须是对象，收到 {type(row).__name__}")
                 wb = Workbook()
                 ws = wb.active
                 ws.title = "result"
                 ws.append(field)
                 for row in data:
-                    ws.append([row.get(f) for f in field])
+                    vals = []
+                    for f in field:
+                        v = row.get(f)
+                        # 时间戳列转本地可读时间（与界面表格一致；幂等，见 _try_format_ts）
+                        ts = _try_format_ts(f, v)
+                        if ts is not None:
+                            vals.append(ts)
+                        elif isinstance(v, str):
+                            # 兜底：上游若仍送来孤立代理（openpyxl 以 utf-8 严格编码，
+                            # 遇到就抛 "surrogates not allowed"），逐格过滤
+                            vals.append(_safe_text(v))
+                        else:
+                            vals.append(v)
+                    ws.append(vals)
                 # 列宽自适应（近似）
                 for i, name in enumerate(field, 1):
                     width = max(len(str(name)), *(len(str(row.get(name) or "")) for row in data[:200])) if data else len(str(name))
@@ -543,10 +634,21 @@ def daemon_loop() -> None:
     父进程关闭 stdin 时退出。启动后先发一行 ready 心跳。
     """
     global _SINK
-    print(json.dumps({"ok": True, "payload": {"daemon": "ready"}, "error": ""},
-                     ensure_ascii=False), flush=True)
-    for line in sys.stdin:
-        line = (line or "").strip()
+    print(_safe_text(json.dumps({"ok": True, "payload": {"daemon": "ready"}, "error": ""},
+                                ensure_ascii=False)), flush=True)
+    while True:
+        # 显式 readline：stdin 若出现非法字节（不应发生），报错退出而不是静默
+        # 降级成乱码（Host 侧会回退一次性进程并拿到可读错误）
+        try:
+            line = sys.stdin.readline()
+        except (UnicodeDecodeError, ValueError) as e:
+            print(_safe_text(json.dumps({"ok": False, "payload": None,
+                                         "error": f"stdin 解码失败: {e}"},
+                                        ensure_ascii=False)), flush=True)
+            return
+        if not line:
+            return
+        line = line.strip()
         if not line:
             continue
         try:
@@ -573,7 +675,7 @@ def daemon_loop() -> None:
             _SINK = None
         msg = holder.get("msg") or {"ok": False, "payload": None, "error": "no response"}
         msg["id"] = rid
-        print(json.dumps(msg, ensure_ascii=False, default=str), flush=True)
+        print(_safe_text(json.dumps(msg, ensure_ascii=False, default=str)), flush=True)
 
 
 if __name__ == "__main__":

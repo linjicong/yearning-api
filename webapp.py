@@ -796,7 +796,10 @@ $("#btn-csv").onclick = () => {
   const blob = new Blob(["\ufeff" + lines.join("\r\n")], {type: "text/csv;charset=utf-8"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 17);
+  // 本地时间（toISOString() 是 UTC，会比本地早 8 小时）
+  const d = new Date();
+  const p2 = (n) => String(n).padStart(2, "0");
+  const stamp = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}-${p2(d.getMinutes())}-${p2(d.getSeconds())}`;
   a.download = `yearning_${stamp}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);

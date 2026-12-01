@@ -133,6 +133,14 @@ python tests/test_e2e.py
 覆盖：登录/JWT、数据源权限过滤、工单唯一性、批准状态机、msgpack 查询往返、错误路径、
 无权限连接被拒、token 复用。
 
+导出相关的两个回归测试不依赖 mock，直接跑即可（时区断言需 TZ=Asia/Shanghai）：
+
+```bash
+TZ=Asia/Shanghai python tests/test_bridge_stdio_encoding.py    # bridge stdio 编码契约
+TZ=Asia/Shanghai python tests/test_export_timestamp_bridge.py  # xlsx 时间戳格式化
+TZ=Asia/Shanghai node   tests/test_export_timestamp.mjs        # 前端导出时间戳/文件名
+```
+
 ## 版本兼容性
 
 - 接口协议取证自 **v3.1.9.1（== next 分支，2025-03）**，源码逐文件比对确认两分支查询协议完全一致。
@@ -158,6 +166,9 @@ plugin/           # DSH 插件 bundle（agent 工具 + 侧边栏工作台面板�
 tests/
   mock_server.py  # 协议一致 mock 服务端
   test_e2e.py     # 端到端测试
+  test_bridge_stdio_encoding.py    # bridge stdio 必须按 UTF-8 编解码（中文/emoji 往返）
+  test_export_timestamp_bridge.py  # xlsx 写文件端的时间戳格式化（TZ=Asia/Shanghai）
+  test_export_timestamp.mjs        # 前端导出时间戳与表格渲染一致、文件名用本地时间
 docs/
   design-2026-11-27-web-ui.md   # Web 界面设计文档
   plan-2026-11-27-web-ui.md     # 实施计划

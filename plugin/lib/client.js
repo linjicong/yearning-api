@@ -295,6 +295,23 @@ window.__ModuleLoader__.load({
       return null;
     }
 
+    // 导出单元格取值：与表格渲染保持一致。导出必须走这里，否则
+    // `Timestamp(seconds=…)`、unix 秒/毫秒会原样写进 CSV/Excel（界面看着正常、
+    // 导出的时间戳却是裸值）。非时间戳列保持原始类型，Excel 里仍是数字/布尔。
+    function exportCell(name, raw) {
+      const ts = tryFormatTs(name, raw);
+      if (ts) return ts.text;
+      return raw === null || raw === undefined ? '' : raw;
+    }
+
+    // 导出文件名用本地时间（原用 toISOString() 是 UTC，比本地早 8 小时）
+    function localStamp() {
+      const d = new Date();
+      const p = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+        + `-${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
+    }
+
     // ---------- main panel ----------
     function Workbench() {
       const [state, setState] = useState(() => {
@@ -698,11 +715,11 @@ window.__ModuleLoader__.load({
           return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
         };
         const lines = [r.field.map(esc).join(',')];
-        for (const row of r.data) lines.push(r.field.map((f) => esc(row[f])).join(','));
+        for (const row of r.data) lines.push(r.field.map((f) => esc(exportCell(f, row[f]))).join(','));
         const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `yearning_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
+        a.download = `yearning_${localStamp()}.csv`;
         a.click();
         URL.revokeObjectURL(a.href);
       };
@@ -731,7 +748,13 @@ window.__ModuleLoader__.load({
       const exportXlsx = async () => {
         const r = activeTab?.result?.results?.[activeTab.resultIdx ?? 0];
         if (!r || !r.data?.length) { notify('当前无结果可导出', 'warn'); return; }
-        const res = await apiCall('xlsx', { field: r.field, data: r.data });
+        // 与表格渲染保持一致：时间戳列转本地可读时间，再交给 bridge 写 Excel
+        const data = r.data.map((row) => {
+          const o = {};
+          for (const f of r.field) o[f] = exportCell(f, row[f]);
+          return o;
+        });
+        const res = await apiCall('xlsx', { field: r.field, data });
         if (!res.ok) { notify(res.error || 'xlsx 导出失败', 'err', 6000); return; }
         const path = res.payload?.file ?? '';
         try {
@@ -740,7 +763,7 @@ window.__ModuleLoader__.load({
           const blob = await dl.blob();
           const a = document.createElement('a');
           a.href = URL.createObjectURL(blob);
-          a.download = `yearning_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.xlsx`;
+          a.download = `yearning_${localStamp()}.xlsx`;
           a.click();
           URL.revokeObjectURL(a.href);
           notify('xlsx 已导出（含全部行）', 'ok', 3000);
