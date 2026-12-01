@@ -9,10 +9,10 @@ const { EditorView, keymap, lineNumbers, highlightActiveLineGutter, drawSelectio
 const { EditorState } = require('@codemirror/state');
 const { defaultKeymap, history, historyKeymap, indentWithTab } = require('@codemirror/commands');
 const { bracketMatching, syntaxHighlighting, HighlightStyle } = require('@codemirror/language');
-const { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } = require('@codemirror/autocomplete');
+const { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap, startCompletion } = require('@codemirror/autocomplete');
 const { sql, MySQL } = require('@codemirror/lang-sql');
 const { tags } = require('@lezer/highlight');
-const { analyzeSqlContext, buildSqlCompletionItems } = require('./sql-completion.js');
+const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require('./sql-completion.js');
 
 
     const h = React.createElement;
@@ -1198,6 +1198,7 @@ const { analyzeSqlContext, buildSqlCompletionItems } = require('./sql-completion
       const onRunRef = useRef(onRun);
       const metaRef = useRef({ tables, schemas, sourceId, schemaName });
       const colCacheRef = useRef({});
+      const inFlightRef = useRef({});
       const [failed, setFailed] = useState(false);
       onChangeRef.current = onChange;
       onRunRef.current = onRun;
@@ -1205,37 +1206,54 @@ const { analyzeSqlContext, buildSqlCompletionItems } = require('./sql-completion
 
       useEffect(() => {
         if (!hostRef.current) return undefined;
-        const sqlCompletions = async (context) => {
+        // 同步构造候选：任何情况下都立即返回关键字/库/表；列数据缺失不阻塞。
+        const makeOptions = (columns) => buildSqlCompletionItems({
+          before: context.state.doc.sliceString(0, context.pos),
+          schemas: metaRef.current.schemas || [],
+          tables: metaRef.current.tables || [],
+          columns,
+          keywords: SQL_KEYWORDS,
+          functions: ['COUNT(', 'SUM(', 'AVG(', 'MIN(', 'MAX(', 'NOW('],
+        }).map((x) => ({ label: x.label, detail: x.detail, type: x.type, boost: x.boost }));
+
+        const sqlCompletions = (context) => {
           const before = context.state.doc.sliceString(0, context.pos);
           const meta = metaRef.current;
           const info = analyzeSqlContext(before);
-          const wanted = info.alias ? [info.alias] : (meta.tables || []);
+          const lookups = planFieldLookups(before, meta.tables || []);
+          const need = lookups.filter(({ table }) => {
+            const key = String(table).toLowerCase();
+            return !(key in colCacheRef.current) && !(key in inFlightRef.current);
+          });
           const columns = {};
-          for (const t of wanted) {
-            const key = String(t).toLowerCase();
-            let cols = colCacheRef.current[key];
-            if (!cols && meta.sourceId && meta.schemaName) {
-              const matched = (meta.tables || []).find((x) => String(x).toLowerCase() === key);
-              if (matched) {
-                try {
-                  const r = await apiCall('fields', { source_id: meta.sourceId, schema: meta.schemaName, table: matched });
-                  if (r.ok) { cols = r.payload?.data ?? []; colCacheRef.current[key] = cols; }
-                } catch { /* 字段加载失败时静默降级 */ }
-              }
-            }
-            if (cols && cols.length) columns[t] = cols;
+          for (const { alias, table } of lookups) {
+            const cols = colCacheRef.current[String(table).toLowerCase()];
+            if (cols && cols.length) columns[alias] = cols;
           }
-          const options = buildSqlCompletionItems({
-            before,
-            schemas: meta.schemas || [],
-            tables: meta.tables || [],
-            columns,
-            keywords: SQL_KEYWORDS,
-            functions: ['COUNT(', 'SUM(', 'AVG(', 'MIN(', 'MAX(', 'NOW('],
-          }).map((x) => ({ label: x.label, detail: x.detail, type: x.type, boost: x.boost }));
+          // 只对列上下文、且尚未缓存的别名表发起懒加载；去重 + 2s 超时。
+          if (need.length && meta.sourceId && meta.schemaName) {
+            for (const { table } of need) {
+              const key = String(table).toLowerCase();
+              const call = apiCall('fields', { source_id: meta.sourceId, schema: meta.schemaName, table });
+              const bounded = Promise.race([
+                call,
+                new Promise((_, reject) => setTimeout(() => reject(new Error('fields timeout')), 2000)),
+              ]);
+              const task = bounded.then((r) => {
+                const cols = r?.ok ? (r.payload?.data ?? []) : [];
+                colCacheRef.current[key] = cols;
+                delete inFlightRef.current[key];
+                if (cols.length) startCompletion(context.view);
+              }).catch(() => {
+                colCacheRef.current[key] = [];
+                delete inFlightRef.current[key];
+              });
+              inFlightRef.current[key] = task;
+            }
+          }
           return {
             from: Math.max(0, context.pos - (info.word ? info.word.length : 0)),
-            options,
+            options: makeOptions(columns),
             validFor: /^[\w$.]*$/,
           };
         };

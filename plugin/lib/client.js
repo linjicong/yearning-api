@@ -4779,7 +4779,7 @@ var require_dist4 = __commonJS({
     }
     function processBracketPairs(line, rFrom, rTo, isolates, outerType) {
       let oppositeType = outerType == 1 ? 2 : 1;
-      for (let iI = 0, sI = 0, context = 0; iI <= isolates.length; iI++) {
+      for (let iI = 0, sI = 0, context2 = 0; iI <= isolates.length; iI++) {
         let from = iI ? isolates[iI - 1].to : rFrom, to = iI < isolates.length ? isolates[iI].from : rTo;
         for (let i = from, ch, br, type; i < to; i++) {
           if (br = Brackets[ch = line.charCodeAt(i)]) {
@@ -4799,11 +4799,11 @@ var require_dist4 = __commonJS({
             } else {
               BracketStack[sI++] = i;
               BracketStack[sI++] = ch;
-              BracketStack[sI++] = context;
+              BracketStack[sI++] = context2;
             }
           } else if ((type = types[i]) == 2 || type == 1) {
             let embed = type == outerType;
-            context = embed ? 0 : 1;
+            context2 = embed ? 0 : 1;
             for (let sJ = sI - 3; sJ >= 0; sJ -= 3) {
               let cur = BracketStack[sJ + 2];
               if (cur & 2)
@@ -5068,13 +5068,13 @@ var require_dist4 = __commonJS({
     };
     var scrollIntoView = state.StateEffect.define({ map: (t, ch) => t.map(ch) });
     var setEditContextFormatting = state.StateEffect.define();
-    function logException(state2, exception, context) {
+    function logException(state2, exception, context2) {
       let handler = state2.facet(exceptionSink);
       if (handler.length)
         handler[0](exception);
-      else if (window.onerror && window.onerror(String(exception), context, void 0, void 0, exception)) ;
-      else if (context)
-        console.error(context + ":", exception);
+      else if (window.onerror && window.onerror(String(exception), context2, void 0, void 0, exception)) ;
+      else if (context2)
+        console.error(context2 + ":", exception);
       else
         console.error(exception);
     }
@@ -6010,19 +6010,19 @@ var require_dist4 = __commonJS({
         this.pos += text.length;
         this.afterWidget = null;
       }
-      addComposition(composition, context) {
+      addComposition(composition, context2) {
         let line = this.curLine;
-        if (line.dom != context.line.dom) {
-          line.setDOM(this.cache.reused.has(context.line) ? freeNode(context.line.dom) : context.line.dom);
+        if (line.dom != context2.line.dom) {
+          line.setDOM(this.cache.reused.has(context2.line) ? freeNode(context2.line.dom) : context2.line.dom);
           this.cache.reused.set(
-            context.line,
+            context2.line,
             2
             /* Reused.DOM */
           );
         }
         let head = line;
-        for (let i = context.marks.length - 1; i >= 0; i--) {
-          let mark = context.marks[i];
+        for (let i = context2.marks.length - 1; i >= 0; i--) {
+          let mark = context2.marks[i];
           let last = head.lastChild;
           if (last instanceof MarkTile && last.mark.eq(mark.mark)) {
             if (last.dom != mark.dom)
@@ -10712,8 +10712,8 @@ var require_dist4 = __commonJS({
         let { view } = this, sel = this.selectionRange;
         if (view.state.facet(editable) ? view.root.activeElement != this.dom : !hasSelection(this.dom, sel))
           return;
-        let context = sel.anchorNode && view.docView.tile.nearest(sel.anchorNode);
-        if (context && context.isWidget() && context.widget.ignoreEvent(event)) {
+        let context2 = sel.anchorNode && view.docView.tile.nearest(sel.anchorNode);
+        if (context2 && context2.isWidget() && context2.widget.ignoreEvent(event)) {
           if (!wasChanged)
             this.selectionChanged = false;
           return;
@@ -11043,7 +11043,7 @@ var require_dist4 = __commonJS({
         this.handlers = /* @__PURE__ */ Object.create(null);
         this.composing = null;
         this.resetRange(view.state);
-        let context = this.editContext = new window.EditContext({
+        let context2 = this.editContext = new window.EditContext({
           text: view.state.doc.sliceString(this.from, this.to),
           selectionStart: this.toContextPos(Math.max(this.from, Math.min(this.to, view.state.selection.main.anchor))),
           selectionEnd: this.toContextPos(view.state.selection.main.head)
@@ -11081,7 +11081,7 @@ var require_dist4 = __commonJS({
             this.revertPending(view.state);
             this.setSelection(view.state);
           }
-          if (change.from < change.to && !change.insert.length && view.inputState.composing >= 0 && !/[\\p{Alphabetic}\\p{Number}_]/.test(context.text.slice(Math.max(0, e.updateRangeStart - 1), Math.min(context.text.length, e.updateRangeStart + 1))))
+          if (change.from < change.to && !change.insert.length && view.inputState.composing >= 0 && !/[\\p{Alphabetic}\\p{Number}_]/.test(context2.text.slice(Math.max(0, e.updateRangeStart - 1), Math.min(context2.text.length, e.updateRangeStart + 1))))
             this.handlers.compositionend(e);
         };
         this.handlers.characterboundsupdate = (e) => {
@@ -11091,7 +11091,7 @@ var require_dist4 = __commonJS({
             prev = rect && new DOMRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top) || prev || new DOMRect();
             rects.push(prev);
           }
-          context.updateCharacterBounds(e.rangeStart, rects);
+          context2.updateCharacterBounds(e.rangeStart, rects);
         };
         this.handlers.textformatupdate = (e) => {
           let deco = [];
@@ -11124,7 +11124,7 @@ var require_dist4 = __commonJS({
           }
         };
         for (let event in this.handlers)
-          context.addEventListener(event, this.handlers[event]);
+          context2.addEventListener(event, this.handlers[event]);
         this.measureReq = { read: (view2) => {
           let sel = getSelection(view2.root);
           if (sel && sel.rangeCount)
@@ -15413,8 +15413,8 @@ var require_dist5 = __commonJS({
       resolveInner(pos, side = 0) {
         return resolveNode(this, pos, side, true);
       }
-      matchContext(context) {
-        return matchNodeContext(this.parent, context);
+      matchContext(context2) {
+        return matchNodeContext(this.parent, context2);
       }
       enterUnfinishedNodesBefore(pos) {
         let scan = this.childBefore(pos), node = this;
@@ -15595,12 +15595,12 @@ var require_dist5 = __commonJS({
           return after == null ? result : [];
       }
     }
-    function matchNodeContext(node, context, i = context.length - 1) {
+    function matchNodeContext(node, context2, i = context2.length - 1) {
       for (let p = node; i >= 0; p = p.parent) {
         if (!p)
           return false;
         if (!p.type.isAnonymous) {
-          if (context[i] && context[i] != p.name)
+          if (context2[i] && context2[i] != p.name)
             return false;
           i--;
         }
@@ -15625,12 +15625,12 @@ var require_dist5 = __commonJS({
       get to() {
         return this.context.start + this.context.buffer.buffer[this.index + 2];
       }
-      constructor(context, _parent, index) {
+      constructor(context2, _parent, index) {
         super();
-        this.context = context;
+        this.context = context2;
         this._parent = _parent;
         this.index = index;
-        this.type = context.buffer.set.types[context.buffer.buffer[index]];
+        this.type = context2.buffer.set.types[context2.buffer.buffer[index]];
       }
       child(dir, pos, side) {
         let { buffer } = this.context;
@@ -16101,16 +16101,16 @@ var require_dist5 = __commonJS({
       of direct parent node names. Empty strings in the context array
       are treated as wildcards.
       */
-      matchContext(context) {
+      matchContext(context2) {
         if (!this.buffer)
-          return matchNodeContext(this.node.parent, context);
+          return matchNodeContext(this.node.parent, context2);
         let { buffer } = this.buffer, { types } = buffer.set;
-        for (let i = context.length - 1, d = this.stack.length - 1; i >= 0; d--) {
+        for (let i = context2.length - 1, d = this.stack.length - 1; i >= 0; d--) {
           if (d < 0)
-            return matchNodeContext(this._tree, context, i);
+            return matchNodeContext(this._tree, context2, i);
           let type = types[buffer.buffer[this.stack[d]]];
           if (!type.isAnonymous) {
-            if (context[i] && context[i] != type.name)
+            if (context2[i] && context2[i] != type.name)
               return false;
             i--;
           }
@@ -17148,10 +17148,10 @@ var require_dist6 = __commonJS({
       }
     });
     var Rule = class {
-      constructor(tags3, mode, context, next) {
+      constructor(tags3, mode, context2, next) {
         this.tags = tags3;
         this.mode = mode;
-        this.context = context;
+        this.context = context2;
         this.next = next;
       }
       get opaque() {
@@ -18342,9 +18342,9 @@ var require_dist8 = __commonJS({
       return common.TreeFragment.applyChanges(fragments, [{ fromA: from, toA: to, fromB: from, toB: to }]);
     }
     var LanguageState = class _LanguageState {
-      constructor(context) {
-        this.context = context;
-        this.tree = context.tree;
+      constructor(context2) {
+        this.context = context2;
+        this.tree = context2.tree;
       }
       apply(tr) {
         if (!tr.docChanged && this.tree == this.context.tree)
@@ -18598,20 +18598,20 @@ var require_dist8 = __commonJS({
         result += ch;
       return result;
     }
-    function getIndentation(context, pos) {
-      if (context instanceof state.EditorState)
-        context = new IndentContext(context);
-      for (let service of context.state.facet(indentService)) {
-        let result = service(context, pos);
+    function getIndentation(context2, pos) {
+      if (context2 instanceof state.EditorState)
+        context2 = new IndentContext(context2);
+      for (let service of context2.state.facet(indentService)) {
+        let result = service(context2, pos);
         if (result !== void 0)
           return result;
       }
-      let tree = syntaxTree(context.state);
-      return tree.length >= pos ? syntaxIndentation(context, tree, pos) : null;
+      let tree = syntaxTree(context2.state);
+      return tree.length >= pos ? syntaxIndentation(context2, tree, pos) : null;
     }
     function indentRange(state2, from, to) {
       let updated = /* @__PURE__ */ Object.create(null);
-      let context = new IndentContext(state2, { overrideIndentation: (start) => {
+      let context2 = new IndentContext(state2, { overrideIndentation: (start) => {
         var _a2;
         return (_a2 = updated[start]) !== null && _a2 !== void 0 ? _a2 : -1;
       } });
@@ -18619,7 +18619,7 @@ var require_dist8 = __commonJS({
       for (let pos = from; pos <= to; ) {
         let line = state2.doc.lineAt(pos);
         pos = line.to + 1;
-        let indent = getIndentation(context, line.from);
+        let indent = getIndentation(context2, line.from);
         if (indent == null)
           continue;
         if (!/\S/.test(line.text))
@@ -18752,11 +18752,11 @@ var require_dist8 = __commonJS({
       return 0;
     }
     var TreeIndentContext = class _TreeIndentContext extends IndentContext {
-      constructor(base, pos, context) {
+      constructor(base, pos, context2) {
         super(base.state, base.options);
         this.base = base;
         this.pos = pos;
-        this.context = context;
+        this.context = context2;
       }
       /**
       The syntax tree node to which the indentation strategy
@@ -18768,8 +18768,8 @@ var require_dist8 = __commonJS({
       /**
       @internal
       */
-      static create(base, pos, context) {
-        return new _TreeIndentContext(base, pos, context);
+      static create(base, pos, context2) {
+        return new _TreeIndentContext(base, pos, context2);
       }
       /**
       Get the text directly after `this.pos`, either the entire line
@@ -18818,13 +18818,13 @@ var require_dist8 = __commonJS({
           return true;
       return false;
     }
-    function bracketedAligned(context) {
-      let tree = context.node;
+    function bracketedAligned(context2) {
+      let tree = context2.node;
       let openToken = tree.childAfter(tree.from), last = tree.lastChild;
       if (!openToken)
         return null;
-      let sim = context.options.simulateBreak;
-      let openLine = context.state.doc.lineAt(openToken.from);
+      let sim = context2.options.simulateBreak;
+      let openLine = context2.state.doc.lineAt(openToken.from);
       let lineEnd = sim == null || sim <= openLine.from ? openLine.to : Math.min(openLine.to, sim);
       for (let pos = openToken.to; ; ) {
         let next = tree.childAfter(pos);
@@ -18840,21 +18840,21 @@ var require_dist8 = __commonJS({
       }
     }
     function delimitedIndent({ closing, align = true, units = 1 }) {
-      return (context) => delimitedStrategy(context, align, units, closing);
+      return (context2) => delimitedStrategy(context2, align, units, closing);
     }
-    function delimitedStrategy(context, align, units, closing, closedAt) {
-      let after = context.textAfter, space = after.match(/^\s*/)[0].length;
-      let closed = closing && after.slice(space, space + closing.length) == closing || closedAt == context.pos + space;
-      let aligned = align ? bracketedAligned(context) : null;
+    function delimitedStrategy(context2, align, units, closing, closedAt) {
+      let after = context2.textAfter, space = after.match(/^\s*/)[0].length;
+      let closed = closing && after.slice(space, space + closing.length) == closing || closedAt == context2.pos + space;
+      let aligned = align ? bracketedAligned(context2) : null;
       if (aligned)
-        return closed ? context.column(aligned.from) : context.column(aligned.to);
-      return context.baseIndent + (closed ? 0 : context.unit * units);
+        return closed ? context2.column(aligned.from) : context2.column(aligned.to);
+      return context2.baseIndent + (closed ? 0 : context2.unit * units);
     }
-    var flatIndent = (context) => context.baseIndent;
+    var flatIndent = (context2) => context2.baseIndent;
     function continuedIndent({ except, units = 1 } = {}) {
-      return (context) => {
-        let matchExcept = except && except.test(context.textAfter);
-        return context.baseIndent + (matchExcept ? 0 : units * context.unit);
+      return (context2) => {
+        let matchExcept = except && except.test(context2.textAfter);
+        return context2.baseIndent + (matchExcept ? 0 : units * context2.unit);
       };
     }
     var DontIndentBeyond = 200;
@@ -19744,39 +19744,39 @@ var require_dist8 = __commonJS({
         this.chunkReused = void 0;
         this.rangeIndex = 0;
         this.to = ranges[ranges.length - 1].to;
-        let context = ParseContext.get(), from = ranges[0].from;
-        let { state: state2, tree } = findStartInFragments(lang, fragments, from, this.to, context === null || context === void 0 ? void 0 : context.state);
+        let context2 = ParseContext.get(), from = ranges[0].from;
+        let { state: state2, tree } = findStartInFragments(lang, fragments, from, this.to, context2 === null || context2 === void 0 ? void 0 : context2.state);
         this.state = state2;
         this.parsedPos = this.chunkStart = from + tree.length;
         for (let i = 0; i < tree.children.length; i++) {
           this.chunks.push(tree.children[i]);
           this.chunkPos.push(tree.positions[i]);
         }
-        if (context && this.parsedPos < context.viewport.from - 1e5 && ranges.some((r) => r.from <= context.viewport.from && r.to >= context.viewport.from)) {
-          this.state = this.lang.streamParser.startState(getIndentUnit(context.state));
-          context.skipUntilInView(this.parsedPos, context.viewport.from);
-          this.parsedPos = context.viewport.from;
+        if (context2 && this.parsedPos < context2.viewport.from - 1e5 && ranges.some((r) => r.from <= context2.viewport.from && r.to >= context2.viewport.from)) {
+          this.state = this.lang.streamParser.startState(getIndentUnit(context2.state));
+          context2.skipUntilInView(this.parsedPos, context2.viewport.from);
+          this.parsedPos = context2.viewport.from;
         }
         this.moveRangeIndex();
       }
       advance() {
-        let context = ParseContext.get();
+        let context2 = ParseContext.get();
         let parseEnd = this.stoppedAt == null ? this.to : Math.min(this.to, this.stoppedAt);
         let end = Math.min(
           parseEnd,
           this.chunkStart + 512
           /* C.ChunkSize */
         );
-        if (context)
-          end = Math.min(end, context.viewport.to);
+        if (context2)
+          end = Math.min(end, context2.viewport.to);
         while (this.parsedPos < end)
-          this.parseLine(context);
+          this.parseLine(context2);
         if (this.chunkStart < this.parsedPos)
           this.finishChunk();
         if (this.parsedPos >= parseEnd)
           return this.finish();
-        if (context && this.parsedPos >= context.viewport.to) {
-          context.skipUntilInView(this.parsedPos, parseEnd);
+        if (context2 && this.parsedPos >= context2.viewport.to) {
+          context2.skipUntilInView(this.parsedPos, parseEnd);
           return this.finish();
         }
         return null;
@@ -19843,9 +19843,9 @@ var require_dist8 = __commonJS({
           this.chunk.push(id, from, to, size);
         return offset;
       }
-      parseLine(context) {
+      parseLine(context2) {
         let { line, end } = this.nextLine(), offset = 0, { streamParser } = this.lang;
-        let stream = new streamparser.StringStream(line, context ? context.state.tabSize : 4, context ? getIndentUnit(context.state) : 2);
+        let stream = new streamparser.StringStream(line, context2 ? context2.state.tabSize : 4, context2 ? getIndentUnit(context2.state) : 2);
         if (stream.eol()) {
           streamParser.blankLine(this.state, stream.indentUnit);
         } else {
@@ -21268,8 +21268,8 @@ var require_dist9 = __commonJS({
     function isBetweenBrackets(state2, pos) {
       if (/\(\)|\[\]|\{\}/.test(state2.sliceDoc(pos - 1, pos + 1)))
         return { from: pos, to: pos };
-      let context = language.syntaxTree(state2).resolveInner(pos);
-      let before = context.childBefore(pos), after = context.childAfter(pos), closedBy;
+      let context2 = language.syntaxTree(state2).resolveInner(pos);
+      let before = context2.childBefore(pos), after = context2.childAfter(pos), closedBy;
       if (before && after && before.to <= pos && after.from >= pos && (closedBy = before.type.prop(common.NodeProp.closedBy)) && closedBy.indexOf(after.name) > -1 && state2.doc.lineAt(before.to).from == state2.doc.lineAt(after.from).from && !/\S/.test(state2.sliceDoc(before.to, after.from)))
         return { from: before.to, to: after.from };
       return null;
@@ -21330,12 +21330,12 @@ var require_dist9 = __commonJS({
       if (state2.readOnly)
         return false;
       let updated = /* @__PURE__ */ Object.create(null);
-      let context = new language.IndentContext(state2, { overrideIndentation: (start) => {
+      let context2 = new language.IndentContext(state2, { overrideIndentation: (start) => {
         let found = updated[start];
         return found == null ? -1 : found;
       } });
       let changes = changeBySelectedLine(state2, (line, changes2, range) => {
-        let indent = language.getIndentation(context, line.from);
+        let indent = language.getIndentation(context2, line.from);
         if (indent == null)
           return;
         if (!/\S/.test(line.text))
@@ -21667,16 +21667,16 @@ var require_dist10 = __commonJS({
     function completeFromList(list) {
       let options = list.map((o) => typeof o == "string" ? { label: o } : o);
       let [validFor, match] = options.every((o) => /^\w+$/.test(o.label)) ? [/\w*$/, /\w+$/] : prefixMatch(options);
-      return (context) => {
-        let token = context.matchBefore(match);
-        return token || context.explicit ? { from: token ? token.from : context.pos, options, validFor } : null;
+      return (context2) => {
+        let token = context2.matchBefore(match);
+        return token || context2.explicit ? { from: token ? token.from : context2.pos, options, validFor } : null;
       };
     }
     function ifIn(nodes, source) {
-      return (context) => {
-        for (let pos = language.syntaxTree(context.state).resolveInner(context.pos, -1); pos; pos = pos.parent) {
+      return (context2) => {
+        for (let pos = language.syntaxTree(context2.state).resolveInner(context2.pos, -1); pos; pos = pos.parent) {
           if (nodes.indexOf(pos.name) > -1)
-            return source(context);
+            return source(context2);
           if (pos.type.isTop)
             break;
         }
@@ -21684,14 +21684,14 @@ var require_dist10 = __commonJS({
       };
     }
     function ifNotIn(nodes, source) {
-      return (context) => {
-        for (let pos = language.syntaxTree(context.state).resolveInner(context.pos, -1); pos; pos = pos.parent) {
+      return (context2) => {
+        for (let pos = language.syntaxTree(context2.state).resolveInner(context2.pos, -1); pos; pos = pos.parent) {
           if (nodes.indexOf(pos.name) > -1)
             return null;
           if (pos.type.isTop)
             break;
         }
-        return source(context);
+        return source(context2);
       };
     }
     var Option = class {
@@ -22619,7 +22619,7 @@ var require_dist10 = __commonJS({
         return false;
       return applyCompletion(view2, cState.open.options[cState.open.selected]);
     };
-    var startCompletion = (view2) => {
+    var startCompletion2 = (view2) => {
       let cState = view2.state.field(completionState, false);
       if (!cState)
         return false;
@@ -22637,9 +22637,9 @@ var require_dist10 = __commonJS({
       return true;
     };
     var RunningQuery = class {
-      constructor(active, context) {
+      constructor(active, context2) {
         this.active = active;
-        this.context = context;
+        this.context = context2;
         this.time = Date.now();
         this.updates = [];
         this.done = void 0;
@@ -22711,10 +22711,10 @@ var require_dist10 = __commonJS({
       }
       startQuery(active) {
         let { state: state2 } = this.view, pos = cur(state2);
-        let context = new CompletionContext(state2, pos, active.explicit, this.view);
-        let pending = new RunningQuery(active, context);
+        let context2 = new CompletionContext(state2, pos, active.explicit, this.view);
+        let pending = new RunningQuery(active, context2);
         this.running.push(pending);
-        Promise.resolve(active.source(context)).then((result) => {
+        Promise.resolve(active.source(context2)).then((result) => {
           if (!pending.context.aborted) {
             pending.done = result || null;
             this.scheduleAccept();
@@ -23220,15 +23220,15 @@ var require_dist10 = __commonJS({
         cache.set(doc, result);
       return result;
     }
-    var completeAnyWord = (context) => {
+    var completeAnyWord = (context2) => {
       var _a;
-      let wordChars = (_a = context.state.languageDataAt("wordChars", context.pos)[0]) !== null && _a !== void 0 ? _a : "";
+      let wordChars = (_a = context2.state.languageDataAt("wordChars", context2.pos)[0]) !== null && _a !== void 0 ? _a : "";
       let re = wordRE(wordChars);
-      let token = context.matchBefore(mapRE(re, (s) => s + "$"));
-      if (!token && !context.explicit)
+      let token = context2.matchBefore(mapRE(re, (s) => s + "$"));
+      if (!token && !context2.explicit)
         return null;
-      let from = token ? token.from : context.pos;
-      let options = collectWords(context.state.doc, wordCache(wordChars), re, 5e4, from);
+      let from = token ? token.from : context2.pos;
+      let options = collectWords(context2.state.doc, wordCache(wordChars), re, 5e4, from);
       return { from, options, validFor: mapRE(re, (s) => "^" + s) };
     };
     var defaults = {
@@ -23471,9 +23471,9 @@ var require_dist10 = __commonJS({
       ];
     }
     var completionKeymap2 = [
-      { key: "Ctrl-Space", run: startCompletion },
-      { mac: "Alt-`", run: startCompletion },
-      { mac: "Alt-i", run: startCompletion },
+      { key: "Ctrl-Space", run: startCompletion2 },
+      { mac: "Alt-`", run: startCompletion2 },
+      { mac: "Alt-i", run: startCompletion2 },
       { key: "Escape", run: closeCompletion },
       { key: "ArrowDown", run: moveCompletionSelection(true) },
       { key: "ArrowUp", run: moveCompletionSelection(false) },
@@ -23542,7 +23542,7 @@ var require_dist10 = __commonJS({
     exports.snippet = snippet;
     exports.snippetCompletion = snippetCompletion;
     exports.snippetKeymap = snippetKeymap;
-    exports.startCompletion = startCompletion;
+    exports.startCompletion = startCompletion2;
   }
 });
 
@@ -24000,9 +24000,9 @@ var require_dist11 = __commonJS({
         if (last < 0 || this.buffer[last] != -4)
           this.buffer.push(this.lookAhead, this.pos, this.pos, -4);
       }
-      updateContext(context) {
-        if (context != this.curContext.context) {
-          let newCx = new StackContext(this.curContext.tracker, context);
+      updateContext(context2) {
+        if (context2 != this.curContext.context) {
+          let newCx = new StackContext(this.curContext.tracker, context2);
           if (newCx.hash != this.curContext.hash)
             this.emitContext();
           this.curContext = newCx;
@@ -24029,10 +24029,10 @@ var require_dist11 = __commonJS({
       }
     };
     var StackContext = class {
-      constructor(tracker, context) {
+      constructor(tracker, context2) {
         this.tracker = tracker;
-        this.context = context;
-        this.hash = tracker.strict ? tracker.hash(context) : 0;
+        this.context = context2;
+        this.hash = tracker.strict ? tracker.hash(context2) : 0;
       }
     };
     var SimulatedStack = class {
@@ -24583,7 +24583,7 @@ var require_dist11 = __commonJS({
           3
           /* ParseState.TokenizerMask */
         );
-        let context = stack.curContext ? stack.curContext.hash : 0;
+        let context2 = stack.curContext ? stack.curContext.hash : 0;
         let lookAhead = 0;
         for (let i = 0; i < tokenizers.length; i++) {
           if ((1 << i & mask) == 0)
@@ -24591,10 +24591,10 @@ var require_dist11 = __commonJS({
           let tokenizer = tokenizers[i], token = this.tokens[i];
           if (main && !tokenizer.fallback)
             continue;
-          if (tokenizer.contextual || token.start != stack.pos || token.mask != mask || token.context != context) {
+          if (tokenizer.contextual || token.start != stack.pos || token.mask != mask || token.context != context2) {
             this.updateCachedToken(token, tokenizer, stack);
             token.mask = mask;
-            token.context = context;
+            token.context = context2;
           }
           if (token.lookAhead > token.end + 25)
             lookAhead = Math.max(token.lookAhead, lookAhead);
@@ -24998,7 +24998,7 @@ var require_dist11 = __commonJS({
         return id;
       if (op.length < 3)
         return op;
-      return (context, arg, stack, input, pos) => op(context, arg, stack, input.reset(pos));
+      return (context2, arg, stack, input, pos) => op(context2, arg, stack, input.reset(pos));
     }
     var ContextTracker = class {
       /**
@@ -25845,9 +25845,9 @@ var require_dist12 = __commonJS({
         top.addCompletions(defaultSchema.list);
       if (defaultTableName)
         top.addCompletions((defaultSchema || top).child(defaultTableName).list);
-      return (context) => {
-        let { parents, from, quoted, empty, aliases } = sourceContext(context.state, context.pos);
-        if (empty && !context.explicit)
+      return (context2) => {
+        let { parents, from, quoted, empty, aliases } = sourceContext(context2.state, context2.pos);
+        if (empty && !context2.explicit)
           return null;
         if (aliases && parents.length == 1)
           parents = aliases[parents[0]] || parents;
@@ -25872,10 +25872,10 @@ var require_dist12 = __commonJS({
         if (quoted) {
           let openingQuote = quoted[0];
           let closingQuote = getClosingQuote(openingQuote);
-          let quoteAfter = context.state.sliceDoc(context.pos, context.pos + 1) == closingQuote;
+          let quoteAfter = context2.state.sliceDoc(context2.pos, context2.pos + 1) == closingQuote;
           return {
             from,
-            to: quoteAfter ? context.pos + 1 : void 0,
+            to: quoteAfter ? context2.pos + 1 : void 0,
             options: maybeQuoteCompletions(openingQuote, closingQuote, options),
             validFor: QuotedSpan
           };
@@ -26083,8 +26083,23 @@ var require_dist12 = __commonJS({
 var sql_completion_exports = {};
 __export(sql_completion_exports, {
   analyzeSqlContext: () => analyzeSqlContext,
-  buildSqlCompletionItems: () => buildSqlCompletionItems
+  buildSqlCompletionItems: () => buildSqlCompletionItems,
+  parseTableAliases: () => parseTableAliases,
+  planFieldLookups: () => planFieldLookups
 });
+function parseTableAliases(before) {
+  const text = typeof before === "string" ? before : "";
+  const map = {};
+  const re = /\b(?:FROM|JOIN)\s+([A-Za-z_]\w*)(?:\s+(?:AS\s+)?([A-Za-z_]\w*))?/gi;
+  let m;
+  while (m = re.exec(text)) {
+    const table = m[1];
+    const alias = m[2] && !CLAUSE_KEYWORDS.has(m[2].toUpperCase()) ? m[2] : null;
+    if (alias) map[alias.toLowerCase()] = table;
+    map[table.toLowerCase()] = table;
+  }
+  return map;
+}
 function analyzeSqlContext(before) {
   const text = typeof before === "string" ? before : "";
   const aliasMatch = text.match(ALIAS_DOT);
@@ -26098,6 +26113,23 @@ function analyzeSqlContext(before) {
     }
   }
   return { expect: "mixed", alias: null, word };
+}
+function planFieldLookups(before, tables = []) {
+  const ctx = analyzeSqlContext(before);
+  if (ctx.expect !== "column") return [];
+  const aliases = parseTableAliases(before);
+  const valid = new Set(tables.map((t) => String(t).toLowerCase()));
+  const wanted = ctx.alias ? [[ctx.alias, aliases[ctx.alias.toLowerCase()] || null]] : Object.entries(aliases).map(([a, t]) => [a, t]);
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const [alias, table] of wanted) {
+    if (!table || !valid.has(String(table).toLowerCase())) continue;
+    const key = String(table).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ alias, table });
+  }
+  return out;
 }
 function buildSqlCompletionItems({ before = "", schemas = [], tables = [], columns = {}, keywords = [], functions = [] }) {
   const ctx = analyzeSqlContext(before);
@@ -26117,15 +26149,16 @@ function buildSqlCompletionItems({ before = "", schemas = [], tables = [], colum
   } else if (ctx.expect === "column") {
     for (const cols of Object.values(columns)) for (const c of cols) push(c, "\u5217", "column", columnBoost);
   }
-  return items;
+  return items.sort((a, b) => b.boost - a.boost);
 }
-var TABLE_CTX, COLUMN_CTX, ALIAS_DOT, WORD;
+var TABLE_CTX, COLUMN_CTX, ALIAS_DOT, WORD, CLAUSE_KEYWORDS;
 var init_sql_completion = __esm({
   "src/sql-completion.js"() {
     TABLE_CTX = /\b(FROM|JOIN|UPDATE|INTO|TABLE)\b\s*[\w$]*$/i;
     COLUMN_CTX = /\b(SELECT|WHERE|ON|AND|OR|GROUP\s+BY|ORDER\s+BY|HAVING|SET)\b\s*[\w$]*$/i;
     ALIAS_DOT = /([A-Za-z_]\w*)\.[\w$]*$/;
     WORD = /[\w$]*$/;
+    CLAUSE_KEYWORDS = /* @__PURE__ */ new Set(["WHERE", "ON", "LEFT", "RIGHT", "INNER", "OUTER", "FULL", "CROSS", "GROUP", "ORDER", "HAVING", "LIMIT", "UNION", "JOIN", "SET", "VALUES"]);
   }
 });
 
@@ -26142,10 +26175,10 @@ var { EditorView, keymap, lineNumbers, highlightActiveLineGutter, drawSelection,
 var { EditorState } = require_dist2();
 var { defaultKeymap, history, historyKeymap, indentWithTab } = require_dist9();
 var { bracketMatching, syntaxHighlighting, HighlightStyle } = require_dist8();
-var { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } = require_dist10();
+var { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap, startCompletion } = require_dist10();
 var { sql, MySQL } = require_dist12();
 var { tags } = require_dist6();
-var { analyzeSqlContext: analyzeSqlContext2, buildSqlCompletionItems: buildSqlCompletionItems2 } = (init_sql_completion(), __toCommonJS(sql_completion_exports));
+var { analyzeSqlContext: analyzeSqlContext2, buildSqlCompletionItems: buildSqlCompletionItems2, planFieldLookups: planFieldLookups2 } = (init_sql_completion(), __toCommonJS(sql_completion_exports));
 var h = React.createElement;
 var API = "/api/yearning";
 var CSS_NS = "ynp";
@@ -27622,47 +27655,58 @@ function SqlEditor({ value, onChange, onRun, tables, schemas, sourceId, schemaNa
   const onRunRef = useRef(onRun);
   const metaRef = useRef({ tables, schemas, sourceId, schemaName });
   const colCacheRef = useRef({});
+  const inFlightRef = useRef({});
   const [failed, setFailed] = useState(false);
   onChangeRef.current = onChange;
   onRunRef.current = onRun;
   metaRef.current = { tables, schemas, sourceId, schemaName };
   useEffect(() => {
     if (!hostRef.current) return void 0;
-    const sqlCompletions = async (context) => {
-      const before = context.state.doc.sliceString(0, context.pos);
+    const makeOptions = (columns) => buildSqlCompletionItems2({
+      before: context.state.doc.sliceString(0, context.pos),
+      schemas: metaRef.current.schemas || [],
+      tables: metaRef.current.tables || [],
+      columns,
+      keywords: SQL_KEYWORDS,
+      functions: ["COUNT(", "SUM(", "AVG(", "MIN(", "MAX(", "NOW("]
+    }).map((x) => ({ label: x.label, detail: x.detail, type: x.type, boost: x.boost }));
+    const sqlCompletions = (context2) => {
+      const before = context2.state.doc.sliceString(0, context2.pos);
       const meta = metaRef.current;
       const info = analyzeSqlContext2(before);
-      const wanted = info.alias ? [info.alias] : meta.tables || [];
+      const lookups = planFieldLookups2(before, meta.tables || []);
+      const need = lookups.filter(({ table }) => {
+        const key = String(table).toLowerCase();
+        return !(key in colCacheRef.current) && !(key in inFlightRef.current);
+      });
       const columns = {};
-      for (const t of wanted) {
-        const key = String(t).toLowerCase();
-        let cols = colCacheRef.current[key];
-        if (!cols && meta.sourceId && meta.schemaName) {
-          const matched = (meta.tables || []).find((x) => String(x).toLowerCase() === key);
-          if (matched) {
-            try {
-              const r = await apiCall("fields", { source_id: meta.sourceId, schema: meta.schemaName, table: matched });
-              if (r.ok) {
-                cols = r.payload?.data ?? [];
-                colCacheRef.current[key] = cols;
-              }
-            } catch {
-            }
-          }
-        }
-        if (cols && cols.length) columns[t] = cols;
+      for (const { alias, table } of lookups) {
+        const cols = colCacheRef.current[String(table).toLowerCase()];
+        if (cols && cols.length) columns[alias] = cols;
       }
-      const options = buildSqlCompletionItems2({
-        before,
-        schemas: meta.schemas || [],
-        tables: meta.tables || [],
-        columns,
-        keywords: SQL_KEYWORDS,
-        functions: ["COUNT(", "SUM(", "AVG(", "MIN(", "MAX(", "NOW("]
-      }).map((x) => ({ label: x.label, detail: x.detail, type: x.type, boost: x.boost }));
+      if (need.length && meta.sourceId && meta.schemaName) {
+        for (const { table } of need) {
+          const key = String(table).toLowerCase();
+          const call = apiCall("fields", { source_id: meta.sourceId, schema: meta.schemaName, table });
+          const bounded = Promise.race([
+            call,
+            new Promise((_, reject) => setTimeout(() => reject(new Error("fields timeout")), 2e3))
+          ]);
+          const task = bounded.then((r) => {
+            const cols = r?.ok ? r.payload?.data ?? [] : [];
+            colCacheRef.current[key] = cols;
+            delete inFlightRef.current[key];
+            if (cols.length) startCompletion(context2.view);
+          }).catch(() => {
+            colCacheRef.current[key] = [];
+            delete inFlightRef.current[key];
+          });
+          inFlightRef.current[key] = task;
+        }
+      }
       return {
-        from: Math.max(0, context.pos - (info.word ? info.word.length : 0)),
-        options,
+        from: Math.max(0, context2.pos - (info.word ? info.word.length : 0)),
+        options: makeOptions(columns),
         validFor: /^[\w$.]*$/
       };
     };

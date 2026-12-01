@@ -26,6 +26,15 @@ test('编辑器卸载时销毁 view', () => {
   assert.ok(src.includes('ctx.effect'));
 });
 
+test('补全 source 同步返回候选并门控字段懒加载', () => {
+  assert.ok(src.includes('const sqlCompletions = (context) =>'));
+  assert.ok(src.includes('planFieldLookups('));
+  assert.ok(src.includes("'fields timeout'"));
+  assert.ok(src.includes('inFlightRef.current[key] = task'));
+  assert.ok(src.includes('options: makeOptions(columns)'));
+  assert.ok(src.includes('startCompletion(context.view)'));
+});
+
 test('CM6 初始化失败时回退旧编辑器', () => {
   assert.ok(src.includes('function FallbackSqlEditor('));
   assert.ok(src.includes('setFailed(true)'));

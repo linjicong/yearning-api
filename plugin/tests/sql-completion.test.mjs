@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeSqlContext, buildSqlCompletionItems } from '../src/sql-completion.js';
+import { analyzeSqlContext, buildSqlCompletionItems, parseTableAliases, planFieldLookups } from '../src/sql-completion.js';
 
 test('FROM 之后期望补全表', () => {
   assert.equal(analyzeSqlContext('SELECT * FROM ').expect, 'table');
@@ -42,4 +42,28 @@ test('无列数据时仍返回表与关键字且不抛异常', () => {
   const labels = items.map((x) => x.label);
   assert.ok(labels.includes('users'));
   assert.ok(labels.includes('SELECT'));
+});
+
+test('解析 FROM/JOIN 别名到真实表', () => {
+  const map = parseTableAliases('SELECT * FROM users u LEFT JOIN orders AS o ON u.id=o.uid WHERE u.');
+  assert.equal(map.u, 'users');
+  assert.equal(map.o, 'orders');
+});
+
+test('别名加点号时以别名键提供的列应排在最前', () => {
+  const before = 'SELECT * FROM users u WHERE u.';
+  const items = buildSqlCompletionItems({
+    before, schemas: [], tables: ['users'], columns: { u: ['id', 'name'] },
+    keywords: ['SELECT'], functions: [],
+  });
+  assert.equal(items[0].label, 'id');
+  assert.equal(items[0].type, 'column');
+});
+
+test('只对列上下文规划字段请求，按别名映射真实表', () => {
+  const tableList = ['users', 'orders'];
+  assert.deepEqual(planFieldLookups('SELECT * FROM ', tableList), []);
+  assert.deepEqual(planFieldLookups('SELECT na', tableList), []);
+  assert.deepEqual(planFieldLookups('SELECT * FROM users u WHERE u.', tableList), [{ alias: 'u', table: 'users' }]);
+  assert.deepEqual(planFieldLookups('SELECT * FROM users WHERE ', tableList), [{ alias: 'users', table: 'users' }]);
 });

@@ -5,6 +5,23 @@ const COLUMN_CTX = /\b(SELECT|WHERE|ON|AND|OR|GROUP\s+BY|ORDER\s+BY|HAVING|SET)\
 const ALIAS_DOT = /([A-Za-z_]\w*)\.[\w$]*$/;
 const WORD = /[\w$]*$/;
 
+const CLAUSE_KEYWORDS = new Set(['WHERE', 'ON', 'LEFT', 'RIGHT', 'INNER', 'OUTER', 'FULL', 'CROSS', 'GROUP', 'ORDER', 'HAVING', 'LIMIT', 'UNION', 'JOIN', 'SET', 'VALUES']);
+
+/** 解析光标前文本里的 FROM/JOIN 表别名映射：别名（或表名本身）→ 真实表名。 */
+export function parseTableAliases(before) {
+  const text = typeof before === 'string' ? before : '';
+  const map = {};
+  const re = /\b(?:FROM|JOIN)\s+([A-Za-z_]\w*)(?:\s+(?:AS\s+)?([A-Za-z_]\w*))?/gi;
+  let m;
+  while ((m = re.exec(text))) {
+    const table = m[1];
+    const alias = m[2] && !CLAUSE_KEYWORDS.has(m[2].toUpperCase()) ? m[2] : null;
+    if (alias) map[alias.toLowerCase()] = table;
+    map[table.toLowerCase()] = table;
+  }
+  return map;
+}
+
 /** 从光标前文本推断当前补全期望。 */
 export function analyzeSqlContext(before) {
   const text = typeof before === 'string' ? before : '';
@@ -21,6 +38,27 @@ export function analyzeSqlContext(before) {
     }
   }
   return { expect: 'mixed', alias: null, word };
+}
+
+/** 仅列上下文需要字段；把别名映射到真实表，返回去重的待查表。 */
+export function planFieldLookups(before, tables = []) {
+  const ctx = analyzeSqlContext(before);
+  if (ctx.expect !== 'column') return [];
+  const aliases = parseTableAliases(before);
+  const valid = new Set(tables.map((t) => String(t).toLowerCase()));
+  const wanted = ctx.alias
+    ? [[ctx.alias, aliases[ctx.alias.toLowerCase()] || null]]
+    : Object.entries(aliases).map(([a, t]) => [a, t]);
+  const out = [];
+  const seen = new Set();
+  for (const [alias, table] of wanted) {
+    if (!table || !valid.has(String(table).toLowerCase())) continue;
+    const key = String(table).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ alias, table });
+  }
+  return out;
 }
 
 /** 合并库/表/列/关键字/函数成候选列表；前缀过滤交给 CM6 的模糊匹配。 */
@@ -42,5 +80,5 @@ export function buildSqlCompletionItems({ before = '', schemas = [], tables = []
   } else if (ctx.expect === 'column') {
     for (const cols of Object.values(columns)) for (const c of cols) push(c, '列', 'column', columnBoost);
   }
-  return items;
+  return items.sort((a, b) => b.boost - a.boost);
 }
