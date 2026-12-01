@@ -24,3 +24,7 @@ test('CodeMirror 已内联，没有运行时 require', () => {
   assert.ok(!artifact.includes('require("@codemirror/'));
   assert.ok(!artifact.includes("require('@codemirror/"));
 });
+
+test('产物体积超过 100KB（CM6 内联的证据）', () => {
+  assert.ok(Buffer.byteLength(artifact) > 100 * 1024);
+});
