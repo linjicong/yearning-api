@@ -1209,8 +1209,8 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
       useEffect(() => {
         if (!hostRef.current) return undefined;
         // 同步构造候选：任何情况下都立即返回关键字/库/表；列数据缺失不阻塞。
-        const makeOptions = (columns) => buildSqlCompletionItems({
-          before: context.state.doc.sliceString(0, context.pos),
+        const makeOptions = (columns, before) => buildSqlCompletionItems({
+          before,
           schemas: metaRef.current.schemas || [],
           tables: metaRef.current.tables || [],
           columns,
@@ -1255,7 +1255,7 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
           }
           return {
             from: Math.max(0, context.pos - (info.word ? info.word.length : 0)),
-            options: makeOptions(columns),
+            options: makeOptions(columns, before),
             validFor: /^[\w$.]*$/,
           };
         };

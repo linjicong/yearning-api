@@ -31,7 +31,7 @@ test('补全 source 同步返回候选并门控字段懒加载', () => {
   assert.ok(src.includes('planFieldLookups('));
   assert.ok(src.includes("'fields timeout'"));
   assert.ok(src.includes('inFlightRef.current[key] = task'));
-  assert.ok(src.includes('options: makeOptions(columns)'));
+  assert.ok(src.includes('options: makeOptions(columns, before)'));
   assert.ok(src.includes('startCompletion(context.view)'));
 });
 
