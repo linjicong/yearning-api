@@ -26196,7 +26196,8 @@ var css = `
 .${CSS_NS}zone{flex:1;min-height:0;display:flex;gap:10px;overflow:hidden;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}
 .${CSS_NS}zoneTag{flex:none;writing-mode:vertical-rl;text-orientation:upright;font-size:11px;font-weight:700;color:var(--dsw-alias-label-tertiary);letter-spacing:2px;display:flex;align-items:center;justify-content:center;border-radius:6px;background:var(--dsw-alias-bg-layer-2);width:26px}
 .${CSS_NS}left{width:250px;min-width:190px;flex:none;flex-direction:column;gap:8px;min-height:0;display:flex;overflow:auto}
-.${CSS_NS}right{flex:1;min-width:0;flex-direction:column;gap:10px;min-height:0;display:flex;overflow:auto}
+.${CSS_NS}right{flex:1;min-width:0;flex-direction:column;min-height:0;display:flex;overflow:hidden}
+.${CSS_NS}rightMain{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:auto}
 .${CSS_NS}card{background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:8px 10px;cursor:pointer;flex:none}
 .${CSS_NS}card:hover{border-color:var(--dsw-alias-state-business-primary)}
 .${CSS_NS}card[data-active]{border-color:var(--dsw-alias-state-business-primary)}
@@ -26204,7 +26205,7 @@ var css = `
 .${CSS_NS}cardSub{color:var(--dsw-alias-label-tertiary);font-size:11px;word-break:break-all}
 .${CSS_NS}box{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;flex-direction:column;gap:8px;padding:10px 12px;display:flex}
 .${CSS_NS}row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.${CSS_NS}input,.${CSS_NS}textarea,.${CSS_NS}select{color:var(--dsw-alias-label-primary);background:var(--dsw-specific-input-major);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;outline:none;padding:6px 10px;font-size:13px;font-family:inherit;width:100%}
+.${CSS_NS}input,.${CSS_NS}textarea,.${CSS_NS}select{box-sizing:border-box;color:var(--dsw-alias-label-primary);background:var(--dsw-specific-input-major);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;outline:none;padding:6px 10px;font-size:13px;font-family:inherit;width:100%}
 .${CSS_NS}textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-height:96px;resize:vertical}
 .${CSS_NS}input:focus,.${CSS_NS}textarea:focus,.${CSS_NS}select:focus{border-color:var(--dsw-alias-state-business-primary)}
 .${CSS_NS}btn{color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l2);background:none;border-radius:8px;cursor:pointer;padding:5px 12px;font-size:12px}
@@ -27076,198 +27077,202 @@ function Workbench() {
             { className: `${CSS_NS}right` },
             h2(
               "div",
-              { className: `${CSS_NS}box` },
-              // ---- 查询 tab 栏 ----
+              { className: `${CSS_NS}rightMain` },
               h2(
                 "div",
-                { className: `${CSS_NS}tabs`, style: { flexWrap: "wrap", gap: "4px" } },
-                tabs.map((t, i) => h2(
-                  "span",
-                  {
-                    key: t.id,
+                { className: `${CSS_NS}box` },
+                // ---- 查询 tab 栏 ----
+                h2(
+                  "div",
+                  { className: `${CSS_NS}tabs`, style: { flexWrap: "wrap", gap: "4px" } },
+                  tabs.map((t, i) => h2(
+                    "span",
+                    {
+                      key: t.id,
+                      className: `${CSS_NS}tab`,
+                      "data-active": t.id === activeTab.id ? "" : void 0,
+                      title: t.sql || `\u67E5\u8BE2 ${i + 1}`,
+                      onClick: () => switchTab(t)
+                    },
+                    t.sql ? t.sql.replace(/\s+/g, " ").slice(0, 16) : `\u67E5\u8BE2 ${i + 1}`,
+                    h2("span", {
+                      className: `${CSS_NS}tabClose`,
+                      title: "\u5173\u95ED\u6B64 tab",
+                      onClick: (e) => {
+                        e.stopPropagation();
+                        closeTab(t.id);
+                      }
+                    }, "\xD7")
+                  )),
+                  h2("span", {
                     className: `${CSS_NS}tab`,
-                    "data-active": t.id === activeTab.id ? "" : void 0,
-                    title: t.sql || `\u67E5\u8BE2 ${i + 1}`,
-                    onClick: () => switchTab(t)
+                    title: "\u65B0\u67E5\u8BE2 tab",
+                    onClick: newTab
+                  }, "+")
+                ),
+                h2(
+                  "div",
+                  { className: `${CSS_NS}row` },
+                  h2(
+                    "select",
+                    {
+                      className: `${CSS_NS}select`,
+                      style: { width: "200px" },
+                      value: schema,
+                      onChange: (e) => {
+                        const v = e.target.value;
+                        setSchema(v);
+                        setTables([]);
+                        rememberSchema(sel?.source_id, v);
+                        loadTables(sel?.source_id, v);
+                      }
+                    },
+                    schemas.map((d) => h2("option", { key: d, value: d }, d))
+                  ),
+                  sel ? h2("span", { className: `${CSS_NS}muted` }, `${sel.source} \xB7 ${sel.source_id}`) : null
+                ),
+                h2(
+                  "div",
+                  { className: `${CSS_NS}row` },
+                  h2(
+                    "select",
+                    {
+                      className: `${CSS_NS}select`,
+                      style: { width: "200px" },
+                      value: "",
+                      disabled: !tables || tables.length === 0,
+                      onChange: (e) => {
+                        if (!e.target.value) return;
+                        const nv = activeTab.sql ? `${activeTab.sql} ${e.target.value}` : e.target.value;
+                        updateTab(activeTab.id, { sql: nv });
+                      }
+                    },
+                    tables === null ? [h2("option", { key: "loading", value: "" }, "\u8868\u540D\u52A0\u8F7D\u4E2D\u2026")] : tables.length ? [
+                      h2("option", { key: "hint", value: "" }, `\u63D2\u5165\u8868\u540D\uFF08${tables.length} \u5F20\u8868\uFF09`),
+                      ...tables.map((t) => h2("option", { key: t, value: t }, t))
+                    ] : [h2("option", { key: "none", value: "" }, "\uFF08\u65E0\u8868\u540D\uFF09")]
+                  ),
+                  h2(
+                    "button",
+                    {
+                      className: `${CSS_NS}btn`,
+                      onClick: () => {
+                        if (sel) {
+                          loadTables(sel.source_id, schema, true);
+                          selectSource(sel, true);
+                        }
+                      }
+                    },
+                    "\u5237\u65B0\u7F13\u5B58"
+                  )
+                ),
+                h2(SqlEditor, {
+                  value: activeTab.sql,
+                  onChange: (v) => updateTab(activeTab.id, { sql: v }),
+                  onRun: doQuery,
+                  tables: tables || [],
+                  schemas,
+                  sourceId: sel?.source_id,
+                  schemaName: schema
+                }),
+                h2(
+                  "div",
+                  { className: `${CSS_NS}row` },
+                  h2("button", { className: `${CSS_NS}btnPrimary`, disabled: activeTab.busy || !sel, onClick: doQuery }, activeTab.busy ? "\u67E5\u8BE2\u4E2D\u2026" : "\u25B6 \u6267\u884C\u67E5\u8BE2"),
+                  h2("span", { className: `${CSS_NS}muted` }, "Ctrl+Enter \u6267\u884C")
+                )
+              ),
+              results.length ? h2(
+                "div",
+                { className: `${CSS_NS}box` },
+                h2(
+                  "div",
+                  { className: `${CSS_NS}tabs` },
+                  results.map((r, i) => h2("span", {
+                    key: i,
+                    className: `${CSS_NS}tab`,
+                    "data-active": i === (activeTab.resultIdx ?? 0) ? "" : void 0,
+                    onClick: () => updateTab(activeTab.id, { resultIdx: i })
+                  }, `\u7ED3\u679C ${i + 1}\uFF08${r.data?.length ?? 0} \u884C\uFF09`))
+                ),
+                h2(
+                  "div",
+                  { className: `${CSS_NS}tblWrap` },
+                  h2(
+                    "table",
+                    { className: `${CSS_NS}tbl` },
+                    h2("thead", null, h2("tr", null, cur.field.map((f) => h2("th", { key: f }, f)))),
+                    h2("tbody", null, (cur.data ?? []).slice(0, 500).map((row, ri) => h2(
+                      "tr",
+                      { key: ri },
+                      cur.field.map((f) => {
+                        const ts = tryFormatTs(f, row[f]);
+                        return h2("td", {
+                          key: f,
+                          title: ts ? ts.title : String(row[f] ?? "NULL"),
+                          onClick: (e) => {
+                            const v = e.currentTarget.textContent ?? "";
+                            if (navigator.clipboard) navigator.clipboard.writeText(v);
+                          }
+                        }, ts ? ts.text : String(row[f] ?? "NULL"));
+                      })
+                    ))),
+                    (cur.data?.length ?? 0) > 500 ? h2("tr", null, h2("td", {
+                      colSpan: cur.field.length,
+                      className: `${CSS_NS}muted`
+                    }, `\u4EC5\u663E\u793A\u524D 500 \u884C\uFF08\u5171 ${cur.data.length} \u884C\uFF0C\u5BFC\u51FA\u542B\u5168\u90E8\uFF09`)) : null
+                  )
+                ),
+                h2(
+                  "div",
+                  { className: `${CSS_NS}row` },
+                  h2("span", { className: `${CSS_NS}muted` }, `\u8017\u65F6 ${qres?.query_time ?? "-"} ms`),
+                  h2("button", { className: `${CSS_NS}btn`, onClick: exportCsv }, "CSV"),
+                  h2("button", { className: `${CSS_NS}btn`, onClick: exportXlsx }, "Excel"),
+                  h2("button", { className: `${CSS_NS}btn`, onClick: copyMarkdown }, "\u590D\u5236 Markdown")
+                )
+              ) : null,
+              // SQL 模板库
+              templates.length || activeTab.sql ? h2(
+                "div",
+                { className: `${CSS_NS}box` },
+                h2(
+                  "div",
+                  { className: `${CSS_NS}row` },
+                  h2("span", { className: `${CSS_NS}muted`, style: { flex: "1" } }, "SQL \u6A21\u677F"),
+                  h2("input", {
+                    className: `${CSS_NS}input`,
+                    style: { width: "110px" },
+                    placeholder: "\u6A21\u677F\u540D",
+                    value: tplName,
+                    onChange: (e) => setTplName(e.target.value)
+                  }),
+                  h2("button", { className: `${CSS_NS}btn`, onClick: doSaveTpl }, "\u5B58\u4E3A\u6A21\u677F")
+                ),
+                templates.length ? templates.map((tpl) => h2(
+                  "div",
+                  {
+                    key: tpl.id,
+                    className: `${CSS_NS}hist`,
+                    title: tpl.sql,
+                    onClick: () => doUseTpl(tpl)
                   },
-                  t.sql ? t.sql.replace(/\s+/g, " ").slice(0, 16) : `\u67E5\u8BE2 ${i + 1}`,
+                  h2("span", { className: `${CSS_NS}histSql` }, tpl.name),
                   h2("span", {
                     className: `${CSS_NS}tabClose`,
-                    title: "\u5173\u95ED\u6B64 tab",
+                    title: "\u5220\u9664\u6A21\u677F",
                     onClick: (e) => {
                       e.stopPropagation();
-                      closeTab(t.id);
+                      deleteTemplate(tpl.id);
+                      setTemplates(loadTemplates());
                     }
                   }, "\xD7")
-                )),
-                h2("span", {
-                  className: `${CSS_NS}tab`,
-                  title: "\u65B0\u67E5\u8BE2 tab",
-                  onClick: newTab
-                }, "+")
-              ),
-              h2(
-                "div",
-                { className: `${CSS_NS}row` },
-                h2(
-                  "select",
-                  {
-                    className: `${CSS_NS}select`,
-                    style: { width: "200px" },
-                    value: schema,
-                    onChange: (e) => {
-                      const v = e.target.value;
-                      setSchema(v);
-                      setTables([]);
-                      rememberSchema(sel?.source_id, v);
-                      loadTables(sel?.source_id, v);
-                    }
-                  },
-                  schemas.map((d) => h2("option", { key: d, value: d }, d))
-                ),
-                sel ? h2("span", { className: `${CSS_NS}muted` }, `${sel.source} \xB7 ${sel.source_id}`) : null
-              ),
-              h2(
-                "div",
-                { className: `${CSS_NS}row` },
-                h2(
-                  "select",
-                  {
-                    className: `${CSS_NS}select`,
-                    style: { width: "200px" },
-                    value: "",
-                    disabled: !tables || tables.length === 0,
-                    onChange: (e) => {
-                      if (!e.target.value) return;
-                      const nv = activeTab.sql ? `${activeTab.sql} ${e.target.value}` : e.target.value;
-                      updateTab(activeTab.id, { sql: nv });
-                    }
-                  },
-                  tables === null ? [h2("option", { key: "loading", value: "" }, "\u8868\u540D\u52A0\u8F7D\u4E2D\u2026")] : tables.length ? [
-                    h2("option", { key: "hint", value: "" }, `\u63D2\u5165\u8868\u540D\uFF08${tables.length} \u5F20\u8868\uFF09`),
-                    ...tables.map((t) => h2("option", { key: t, value: t }, t))
-                  ] : [h2("option", { key: "none", value: "" }, "\uFF08\u65E0\u8868\u540D\uFF09")]
-                ),
-                h2(
-                  "button",
-                  {
-                    className: `${CSS_NS}btn`,
-                    onClick: () => {
-                      if (sel) {
-                        loadTables(sel.source_id, schema, true);
-                        selectSource(sel, true);
-                      }
-                    }
-                  },
-                  "\u5237\u65B0\u7F13\u5B58"
-                )
-              ),
-              h2(SqlEditor, {
-                value: activeTab.sql,
-                onChange: (v) => updateTab(activeTab.id, { sql: v }),
-                onRun: doQuery,
-                tables: tables || [],
-                schemas,
-                sourceId: sel?.source_id,
-                schemaName: schema
-              }),
-              h2(
-                "div",
-                { className: `${CSS_NS}row` },
-                h2("button", { className: `${CSS_NS}btnPrimary`, disabled: activeTab.busy || !sel, onClick: doQuery }, activeTab.busy ? "\u67E5\u8BE2\u4E2D\u2026" : "\u25B6 \u6267\u884C\u67E5\u8BE2"),
-                h2("span", { className: `${CSS_NS}muted` }, "Ctrl+Enter \u6267\u884C")
-              )
+                )) : h2("span", { className: `${CSS_NS}muted` }, "\uFF08\u65E0\u6A21\u677F\uFF09")
+              ) : null
             ),
-            results.length ? h2(
-              "div",
-              { className: `${CSS_NS}box` },
-              h2(
-                "div",
-                { className: `${CSS_NS}tabs` },
-                results.map((r, i) => h2("span", {
-                  key: i,
-                  className: `${CSS_NS}tab`,
-                  "data-active": i === (activeTab.resultIdx ?? 0) ? "" : void 0,
-                  onClick: () => updateTab(activeTab.id, { resultIdx: i })
-                }, `\u7ED3\u679C ${i + 1}\uFF08${r.data?.length ?? 0} \u884C\uFF09`))
-              ),
-              h2(
-                "div",
-                { className: `${CSS_NS}tblWrap` },
-                h2(
-                  "table",
-                  { className: `${CSS_NS}tbl` },
-                  h2("thead", null, h2("tr", null, cur.field.map((f) => h2("th", { key: f }, f)))),
-                  h2("tbody", null, (cur.data ?? []).slice(0, 500).map((row, ri) => h2(
-                    "tr",
-                    { key: ri },
-                    cur.field.map((f) => {
-                      const ts = tryFormatTs(f, row[f]);
-                      return h2("td", {
-                        key: f,
-                        title: ts ? ts.title : String(row[f] ?? "NULL"),
-                        onClick: (e) => {
-                          const v = e.currentTarget.textContent ?? "";
-                          if (navigator.clipboard) navigator.clipboard.writeText(v);
-                        }
-                      }, ts ? ts.text : String(row[f] ?? "NULL"));
-                    })
-                  ))),
-                  (cur.data?.length ?? 0) > 500 ? h2("tr", null, h2("td", {
-                    colSpan: cur.field.length,
-                    className: `${CSS_NS}muted`
-                  }, `\u4EC5\u663E\u793A\u524D 500 \u884C\uFF08\u5171 ${cur.data.length} \u884C\uFF0C\u5BFC\u51FA\u542B\u5168\u90E8\uFF09`)) : null
-                )
-              ),
-              h2(
-                "div",
-                { className: `${CSS_NS}row` },
-                h2("span", { className: `${CSS_NS}muted` }, `\u8017\u65F6 ${qres?.query_time ?? "-"} ms`),
-                h2("button", { className: `${CSS_NS}btn`, onClick: exportCsv }, "CSV"),
-                h2("button", { className: `${CSS_NS}btn`, onClick: exportXlsx }, "Excel"),
-                h2("button", { className: `${CSS_NS}btn`, onClick: copyMarkdown }, "\u590D\u5236 Markdown")
-              )
-            ) : null,
-            // SQL 模板库
-            templates.length || activeTab.sql ? h2(
-              "div",
-              { className: `${CSS_NS}box` },
-              h2(
-                "div",
-                { className: `${CSS_NS}row` },
-                h2("span", { className: `${CSS_NS}muted`, style: { flex: "1" } }, "SQL \u6A21\u677F"),
-                h2("input", {
-                  className: `${CSS_NS}input`,
-                  style: { width: "110px" },
-                  placeholder: "\u6A21\u677F\u540D",
-                  value: tplName,
-                  onChange: (e) => setTplName(e.target.value)
-                }),
-                h2("button", { className: `${CSS_NS}btn`, onClick: doSaveTpl }, "\u5B58\u4E3A\u6A21\u677F")
-              ),
-              templates.length ? templates.map((tpl) => h2(
-                "div",
-                {
-                  key: tpl.id,
-                  className: `${CSS_NS}hist`,
-                  title: tpl.sql,
-                  onClick: () => doUseTpl(tpl)
-                },
-                h2("span", { className: `${CSS_NS}histSql` }, tpl.name),
-                h2("span", {
-                  className: `${CSS_NS}tabClose`,
-                  title: "\u5220\u9664\u6A21\u677F",
-                  onClick: (e) => {
-                    e.stopPropagation();
-                    deleteTemplate(tpl.id);
-                    setTemplates(loadTemplates());
-                  }
-                }, "\xD7")
-              )) : h2("span", { className: `${CSS_NS}muted` }, "\uFF08\u65E0\u6A21\u677F\uFF09")
-            ) : null,
             history2.length ? h2(
               "div",
-              { className: `${CSS_NS}box`, style: { minHeight: 0, flex: "1", overflow: "hidden" } },
+              { className: `${CSS_NS}box`, style: { flex: "none", minHeight: 132, maxHeight: 200, overflow: "hidden" } },
               h2(
                 "div",
                 { className: `${CSS_NS}row`, style: { flex: "none" } },

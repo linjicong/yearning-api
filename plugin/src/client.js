@@ -35,7 +35,8 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
 .${CSS_NS}zone{flex:1;min-height:0;display:flex;gap:10px;overflow:hidden;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}
 .${CSS_NS}zoneTag{flex:none;writing-mode:vertical-rl;text-orientation:upright;font-size:11px;font-weight:700;color:var(--dsw-alias-label-tertiary);letter-spacing:2px;display:flex;align-items:center;justify-content:center;border-radius:6px;background:var(--dsw-alias-bg-layer-2);width:26px}
 .${CSS_NS}left{width:250px;min-width:190px;flex:none;flex-direction:column;gap:8px;min-height:0;display:flex;overflow:auto}
-.${CSS_NS}right{flex:1;min-width:0;flex-direction:column;gap:10px;min-height:0;display:flex;overflow:auto}
+.${CSS_NS}right{flex:1;min-width:0;flex-direction:column;min-height:0;display:flex;overflow:hidden}
+.${CSS_NS}rightMain{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:auto}
 .${CSS_NS}card{background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:8px 10px;cursor:pointer;flex:none}
 .${CSS_NS}card:hover{border-color:var(--dsw-alias-state-business-primary)}
 .${CSS_NS}card[data-active]{border-color:var(--dsw-alias-state-business-primary)}
@@ -43,7 +44,7 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
 .${CSS_NS}cardSub{color:var(--dsw-alias-label-tertiary);font-size:11px;word-break:break-all}
 .${CSS_NS}box{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;flex-direction:column;gap:8px;padding:10px 12px;display:flex}
 .${CSS_NS}row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.${CSS_NS}input,.${CSS_NS}textarea,.${CSS_NS}select{color:var(--dsw-alias-label-primary);background:var(--dsw-specific-input-major);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;outline:none;padding:6px 10px;font-size:13px;font-family:inherit;width:100%}
+.${CSS_NS}input,.${CSS_NS}textarea,.${CSS_NS}select{box-sizing:border-box;color:var(--dsw-alias-label-primary);background:var(--dsw-specific-input-major);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;outline:none;padding:6px 10px;font-size:13px;font-family:inherit;width:100%}
 .${CSS_NS}textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-height:96px;resize:vertical}
 .${CSS_NS}input:focus,.${CSS_NS}textarea:focus,.${CSS_NS}select:focus{border-color:var(--dsw-alias-state-business-primary)}
 .${CSS_NS}btn{color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l2);background:none;border-radius:8px;cursor:pointer;padding:5px 12px;font-size:12px}
@@ -858,6 +859,7 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
                   h2('button', { className: `${CSS_NS}btn`, onClick: doEnd }, '结束工单')))),
             // right: query + results
             h2('div', { className: `${CSS_NS}right` },
+              h2('div', { className: `${CSS_NS}rightMain` },
               h2('div', { className: `${CSS_NS}box` },
                 // ---- 查询 tab 栏 ----
                 h2('div', { className: `${CSS_NS}tabs`, style: { flexWrap: 'wrap', gap: '4px' } },
@@ -951,8 +953,8 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
                   h2('span', {
                     className: `${CSS_NS}tabClose`, title: '删除模板',
                     onClick: (e) => { e.stopPropagation(); deleteTemplate(tpl.id); setTemplates(loadTemplates()); },
-                  }, '×'))) : h2('span', { className: `${CSS_NS}muted` }, '（无模板）')) : null,
-              history.length ? h2('div', { className: `${CSS_NS}box`, style: { minHeight: 0, flex: '1', overflow: 'hidden' } },
+                  }, '×'))) : h2('span', { className: `${CSS_NS}muted` }, '（无模板）')) : null),
+              history.length ? h2('div', { className: `${CSS_NS}box`, style: { flex: 'none', minHeight: 132, maxHeight: 200, overflow: 'hidden' } },
                 h2('div', { className: `${CSS_NS}row`, style: { flex: 'none' } },
                   h2('span', { className: `${CSS_NS}muted` }, '查询历史'),
                   h2('button', { className: `${CSS_NS}btn`, onClick: () => {
