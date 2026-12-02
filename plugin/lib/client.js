@@ -26214,7 +26214,7 @@ var css = `
 .${CSS_NS}btnPrimary{color:var(--dsw-alias-label-primary-foreground);background:var(--dsw-alias-button-info-fill);border:none;border-radius:8px;cursor:pointer;padding:6px 14px;font-size:13px;font-weight:600}
 .${CSS_NS}btnPrimary:hover:not(:disabled){background:var(--dsw-alias-button-info-hover)}
 .${CSS_NS}btnPrimary:disabled{opacity:.5;cursor:default}
-.${CSS_NS}tblWrap{border:1px solid var(--dsw-alias-border-l1);border-radius:8px;flex:1;min-height:0;overflow:auto}
+.${CSS_NS}tblWrap{border:1px solid var(--dsw-alias-border-l1);border-radius:8px;flex:1;min-height:0;max-height:288px;overflow:auto}
 .${CSS_NS}tbl{border-collapse:collapse;width:100%;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .${CSS_NS}tbl th{position:sticky;top:0;z-index:1;text-align:left;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);border-bottom:1px solid var(--dsw-alias-border-l1);white-space:nowrap;padding:6px 10px;font-weight:600}
 .${CSS_NS}tbl td{border-bottom:1px solid var(--dsw-alias-separator-primary);padding:5px 10px;white-space:nowrap;max-width:380px;overflow:hidden;text-overflow:ellipsis;cursor:copy}
