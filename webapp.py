@@ -329,7 +329,7 @@ th{background:var(--panel2); position:sticky; top:0; cursor:pointer; user-select
 td:hover{overflow:visible; white-space:normal}
 td:active{user-select:all}
 /* 结果行勾选（复制为 INSERT 用） */
-th.chk-col,td.chk-col{width:1%; padding:5px 10px; text-align:center;
+th.chk-col,td.chk-col{width:26px; padding:5px 4px; text-align:center;
   vertical-align:middle; cursor:default}
 td.chk-col:active{user-select:none}
 th.chk-col input,td.chk-col input{width:15px; height:15px; margin:0; cursor:pointer;
