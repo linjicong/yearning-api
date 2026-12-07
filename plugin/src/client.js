@@ -58,6 +58,9 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
 .${CSS_NS}tbl th{position:sticky;top:0;z-index:1;text-align:left;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);border-bottom:1px solid var(--dsw-alias-border-l1);white-space:nowrap;padding:6px 10px;font-weight:600}
 .${CSS_NS}tbl td{border-bottom:1px solid var(--dsw-alias-separator-primary);padding:5px 10px;white-space:nowrap;max-width:380px;overflow:hidden;text-overflow:ellipsis;cursor:copy}
 .${CSS_NS}tbl tr:hover td{background:var(--dsw-alias-interactive-bg-hover)}
+.${CSS_NS}tbl tr[data-sel] td{background:rgba(59,130,246,.10)}
+.${CSS_NS}tbl th.${CSS_NS}chkCol,.${CSS_NS}tbl td.${CSS_NS}chkCol{width:30px;min-width:30px;max-width:30px;text-align:center;padding:5px 4px;cursor:default}
+.${CSS_NS}tbl th.${CSS_NS}chkCol input,.${CSS_NS}tbl td.${CSS_NS}chkCol input{width:14px;height:14px;margin:0;cursor:pointer;vertical-align:middle;accent-color:var(--dsw-alias-state-business-primary)}
 .${CSS_NS}tabs{display:flex;gap:6px;flex-wrap:wrap}
 .${CSS_NS}tab{color:var(--dsw-alias-label-secondary);border:1px solid var(--dsw-alias-border-l1);border-radius:6px;cursor:pointer;background:var(--dsw-alias-bg-layer-2);padding:3px 10px;font-size:12px}
 .${CSS_NS}tab[data-active]{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-state-business-primary)}
@@ -320,6 +323,41 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
         + `-${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
     }
 
+    // ---------- SQL 字面量（复制为 INSERT 用） ----------
+    // 与表格显示解耦：INSERT 要的是"数据库里存的值"，不是格式化后的展示值。
+    // - NULL → NULL
+    // - number → 裸数字（忠实还原）
+    // - boolean → 1/0（MySQL 惯例）
+    // - Protobuf Timestamp(seconds=…,nanoseconds=…) → FROM_UNIXTIME(秒[.毫秒])
+    // - 时间语义列里的裸 unix 秒/毫秒（字符串）→ 保持裸数字，防止误转日期字符串
+    // - 其余一律单引号字符串（' 用 '' 转义）
+    function sqlLiteral(name, v) {
+      if (v === null || v === undefined) return 'NULL';
+      if (typeof v === 'number') return Number.isFinite(v) ? String(v) : 'NULL';
+      if (typeof v === 'boolean') return v ? '1' : '0';
+      const s = String(v);
+      const m = s.match(/^Timestamp\(seconds=(\d+)(?:,\s*nanoseconds=(\d+))?\)$/i);
+      if (m) {
+        const nano = Number(m[2] ?? 0);
+        const frac = nano ? String(Math.floor(nano / 1e6)).padStart(3, '0') : '';
+        return `FROM_UNIXTIME(${m[1]}${frac ? '.' + frac : ''})`;
+      }
+      if (fmtTsName(name) && /^\d{10,13}$/.test(s)) return s;
+      return `'${s.replace(/'/g, "''")}'`;
+    }
+
+    // 标识符（表名/列名）反引号包裹；支持 `db`.`table` 或 db.table 输入。
+    function quoteIdent(s) {
+      return '`' + String(s).replace(/`/g, '').replace(/\./g, '`.`') + '`';
+    }
+
+    // 生成单条/多行 INSERT：field 为列名数组，rows 为数据对象数组。
+    function buildInsert(table, field, rows) {
+      const cols = field.map((f) => quoteIdent(f));
+      const tuples = rows.map((row) => `(${field.map((f) => sqlLiteral(f, row[f])).join(', ')})`);
+      return `INSERT INTO ${quoteIdent(table)} (${cols.join(', ')})\nVALUES\n${tuples.join(',\n')};`;
+    }
+
     // ---------- main panel ----------
     function Workbench() {
       const [state, setState] = useState(() => {
@@ -345,6 +383,9 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
       const [templates, setTemplates] = useState(loadTemplates);  // SQL 模板库
       const [tplName, setTplName] = useState('');              // 存模板的名称输入
       const [toast, setToast] = useState(null);
+      // ---- 复制为 INSERT：勾选的结果行（当前结果集的行号集合）+ 目标表名 ----
+      const [selRows, setSelRows] = useState(() => new Set());
+      const [insertTable, setInsertTable] = useState(() => loadUiState().insertTable || '');
       const pollRef = useRef(null);
       const toastTimer = useRef(null);
       const tabsSaveTimer = useRef(null);
@@ -601,6 +642,11 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
         return () => { if (tabsSaveTimer.current) clearTimeout(tabsSaveTimer.current); };
       }, [tabs, activeTab.id]);
 
+      // 切换 tab / 结果集 / 重新查询时清空勾选，避免把旧结果集的行号带到新结果集
+      useEffect(() => { setSelRows(new Set()); }, [activeTab.id, activeTab.resultIdx, activeTab.result]);
+      // 目标表名记住，下次打开面板还在
+      useEffect(() => { saveUiState({ insertTable }); }, [insertTable]);
+
       const stopPoll = () => {
         if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
         setPoll(false);
@@ -748,6 +794,41 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
         try {
           await navigator.clipboard.writeText(text);
           notify(`Markdown 表格已复制（${r.data.length} 行），可直接粘贴`, 'ok', 3000);
+        } catch {
+          notify('剪贴板不可用', 'err');
+        }
+      };
+
+      // ---------- 复制为 INSERT（单选/多选结果行） ----------
+      const MAX_TBL_ROWS = 500;   // 与渲染上限一致，勾选/全选只作用于可见行
+
+      const toggleRow = (ri) => setSelRows((old) => {
+        const n = new Set(old);
+        if (n.has(ri)) n.delete(ri); else n.add(ri);
+        return n;
+      });
+
+      const toggleAll = (visibleCount) => setSelRows((old) => {
+        // 全部可见行已选 → 清空；否则全选可见行
+        if (old.size === visibleCount && [...old].every((i) => i < visibleCount)) return new Set();
+        return new Set(Array.from({ length: visibleCount }, (_, i) => i));
+      });
+
+      const copyInsert = async () => {
+        const r = activeTab?.result?.results?.[activeTab.resultIdx ?? 0];
+        if (!r || !r.data?.length) { notify('当前无结果可复制', 'warn'); return; }
+        const table = insertTable.trim();
+        if (!table) { notify('请先在「表名」里填目标表', 'warn'); return; }
+        const visible = (r.data ?? []).slice(0, MAX_TBL_ROWS);
+        // 有勾选 → 用勾选行（按行号升序）；没勾选 → 复制全部可见行
+        const rows = selRows.size
+          ? [...selRows].sort((a, b) => a - b).map((i) => visible[i]).filter(Boolean)
+          : visible;
+        if (!rows.length) { notify('无可复制的行', 'warn'); return; }
+        const sql = buildInsert(table, r.field, rows);
+        try {
+          await navigator.clipboard.writeText(sql);
+          notify(`INSERT 已复制（${rows.length} 行 → ${table}）`, 'ok', 3500);
         } catch {
           notify('剪贴板不可用', 'err');
         }
@@ -920,23 +1001,50 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
                   }, `结果 ${i + 1}（${r.data?.length ?? 0} 行）`))),
                 h2('div', { className: `${CSS_NS}tblWrap` },
                   h2('table', { className: `${CSS_NS}tbl` },
-                    h2('thead', null, h2('tr', null, cur.field.map((f) => h2('th', { key: f }, f)))),
-                    h2('tbody', null, (cur.data ?? []).slice(0, 500).map((row, ri) => h2('tr', { key: ri },
-                      cur.field.map((f) => {
-                        const ts = tryFormatTs(f, row[f]);
-                        return h2('td', {
-                          key: f, title: ts ? ts.title : String(row[f] ?? 'NULL'),
-                          onClick: (e) => {
-                            const v = e.currentTarget.textContent ?? '';
-                            if (navigator.clipboard) navigator.clipboard.writeText(v);
-                          },
-                        }, ts ? ts.text : String(row[f] ?? 'NULL'));
-                      })))),
-                    (cur.data?.length ?? 0) > 500 ? h2('tr', null, h2('td', {
-                      colSpan: cur.field.length, className: `${CSS_NS}muted`,
-                    }, `仅显示前 500 行（共 ${cur.data.length} 行，导出含全部）`)) : null)),
+                    h2('thead', null, h2('tr', null,
+                      h2('th', { className: `${CSS_NS}chkCol` },
+                        h2('input', {
+                          type: 'checkbox',
+                          checked: selRows.size > 0
+                            && selRows.size === Math.min(cur.data?.length ?? 0, MAX_TBL_ROWS),
+                          onChange: () => toggleAll(Math.min(cur.data?.length ?? 0, MAX_TBL_ROWS)),
+                          title: '全选/取消全选',
+                        })),
+                      cur.field.map((f) => h2('th', { key: f }, f))))),
+                    h2('tbody', null,
+                      (cur.data ?? []).slice(0, MAX_TBL_ROWS).map((row, ri) => h2('tr', {
+                        key: ri, 'data-sel': selRows.has(ri) ? '' : undefined,
+                      },
+                        h2('td', { className: `${CSS_NS}chkCol` },
+                          h2('input', {
+                            type: 'checkbox', checked: selRows.has(ri),
+                            onChange: () => toggleRow(ri),
+                            title: '勾选此行，复制为 INSERT',
+                          })),
+                        cur.field.map((f) => {
+                          const ts = tryFormatTs(f, row[f]);
+                          return h2('td', {
+                            key: f, title: ts ? ts.title : String(row[f] ?? 'NULL'),
+                            onClick: (e) => {
+                              const v = e.currentTarget.textContent ?? '';
+                              if (navigator.clipboard) navigator.clipboard.writeText(v);
+                            },
+                          }, ts ? ts.text : String(row[f] ?? 'NULL'));
+                        }))),
+                      (cur.data?.length ?? 0) > MAX_TBL_ROWS ? h2('tr', null, h2('td', {
+                        colSpan: cur.field.length + 1, className: `${CSS_NS}muted`,
+                      }, `仅显示前 ${MAX_TBL_ROWS} 行（共 ${cur.data.length} 行，导出含全部）`)) : null)),
                 h2('div', { className: `${CSS_NS}row` },
                   h2('span', { className: `${CSS_NS}muted` }, `耗时 ${qres?.query_time ?? '-'} ms`),
+                  h2('input', {
+                    className: `${CSS_NS}input`, style: { width: '120px', padding: '4px 8px', fontSize: '12px' },
+                    placeholder: '表名', value: insertTable, onChange: (e) => setInsertTable(e.target.value),
+                    title: 'INSERT 的目标表名（支持 db.table）',
+                  }),
+                  h2('button', {
+                    className: `${CSS_NS}btn`, onClick: copyInsert,
+                    title: selRows.size ? `复制勾选的 ${selRows.size} 行为 INSERT` : '复制全部行为 INSERT',
+                  }, '复制 INSERT'),
                   h2('button', { className: `${CSS_NS}btn`, onClick: exportCsv }, 'CSV'),
                   h2('button', { className: `${CSS_NS}btn`, onClick: exportXlsx }, 'Excel'),
                   h2('button', { className: `${CSS_NS}btn`, onClick: copyMarkdown }, '复制 Markdown'))) : null,

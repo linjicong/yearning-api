@@ -14,7 +14,11 @@ Yearning SQL 审核平台接入 DSH：一个 bundle 提供两种形态。
 ## B. 侧边栏面板（Yearning 查询工作台）
 
 DSH 左侧边栏出现「Yearning 查询」面板：登录 → 选数据源 → 提交/轮询工单 →
-SQL 编辑（Ctrl+Enter 执行）→ 结果表格（点击复制、导出 CSV）→ 查询历史。
+SQL 编辑（Ctrl+Enter 执行）→ 结果表格 → 查询历史。
+
+结果表格支持：点击单元格复制、勾选行（单选/多选）后「复制 INSERT」生成
+`INSERT INTO … VALUES`、导出 CSV / Excel、复制 Markdown。目标表名在结果区
+的「表名」输入框填（支持 `db.table`，记住上次填写）。
 
 ## 架构
 

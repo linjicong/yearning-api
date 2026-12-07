@@ -26219,6 +26219,9 @@ var css = `
 .${CSS_NS}tbl th{position:sticky;top:0;z-index:1;text-align:left;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);border-bottom:1px solid var(--dsw-alias-border-l1);white-space:nowrap;padding:6px 10px;font-weight:600}
 .${CSS_NS}tbl td{border-bottom:1px solid var(--dsw-alias-separator-primary);padding:5px 10px;white-space:nowrap;max-width:380px;overflow:hidden;text-overflow:ellipsis;cursor:copy}
 .${CSS_NS}tbl tr:hover td{background:var(--dsw-alias-interactive-bg-hover)}
+.${CSS_NS}tbl tr[data-sel] td{background:rgba(59,130,246,.10)}
+.${CSS_NS}tbl th.${CSS_NS}chkCol,.${CSS_NS}tbl td.${CSS_NS}chkCol{width:30px;min-width:30px;max-width:30px;text-align:center;padding:5px 4px;cursor:default}
+.${CSS_NS}tbl th.${CSS_NS}chkCol input,.${CSS_NS}tbl td.${CSS_NS}chkCol input{width:14px;height:14px;margin:0;cursor:pointer;vertical-align:middle;accent-color:var(--dsw-alias-state-business-primary)}
 .${CSS_NS}tabs{display:flex;gap:6px;flex-wrap:wrap}
 .${CSS_NS}tab{color:var(--dsw-alias-label-secondary);border:1px solid var(--dsw-alias-border-l1);border-radius:6px;cursor:pointer;background:var(--dsw-alias-bg-layer-2);padding:3px 10px;font-size:12px}
 .${CSS_NS}tab[data-active]{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-state-business-primary)}
@@ -26476,6 +26479,30 @@ function localStamp() {
   const p = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
 }
+function sqlLiteral(name, v) {
+  if (v === null || v === void 0) return "NULL";
+  if (typeof v === "number") return Number.isFinite(v) ? String(v) : "NULL";
+  if (typeof v === "boolean") return v ? "1" : "0";
+  const s = String(v);
+  const m = s.match(/^Timestamp\(seconds=(\d+)(?:,\s*nanoseconds=(\d+))?\)$/i);
+  if (m) {
+    const nano = Number(m[2] ?? 0);
+    const frac = nano ? String(Math.floor(nano / 1e6)).padStart(3, "0") : "";
+    return `FROM_UNIXTIME(${m[1]}${frac ? "." + frac : ""})`;
+  }
+  if (fmtTsName(name) && /^\d{10,13}$/.test(s)) return s;
+  return `'${s.replace(/'/g, "''")}'`;
+}
+function quoteIdent(s) {
+  return "`" + String(s).replace(/`/g, "").replace(/\./g, "`.`") + "`";
+}
+function buildInsert(table, field, rows) {
+  const cols = field.map((f) => quoteIdent(f));
+  const tuples = rows.map((row) => `(${field.map((f) => sqlLiteral(f, row[f])).join(", ")})`);
+  return `INSERT INTO ${quoteIdent(table)} (${cols.join(", ")})
+VALUES
+${tuples.join(",\n")};`;
+}
 function Workbench() {
   const [state, setState] = useState(() => {
     const st = loadUiState();
@@ -26497,6 +26524,8 @@ function Workbench() {
   const [templates, setTemplates] = useState(loadTemplates);
   const [tplName, setTplName] = useState("");
   const [toast, setToast] = useState(null);
+  const [selRows, setSelRows] = useState(() => /* @__PURE__ */ new Set());
+  const [insertTable, setInsertTable] = useState(() => loadUiState().insertTable || "");
   const pollRef = useRef(null);
   const toastTimer = useRef(null);
   const tabsSaveTimer = useRef(null);
@@ -26749,6 +26778,12 @@ function Workbench() {
       if (tabsSaveTimer.current) clearTimeout(tabsSaveTimer.current);
     };
   }, [tabs, activeTab.id]);
+  useEffect(() => {
+    setSelRows(/* @__PURE__ */ new Set());
+  }, [activeTab.id, activeTab.resultIdx, activeTab.result]);
+  useEffect(() => {
+    saveUiState({ insertTable });
+  }, [insertTable]);
   const stopPoll = () => {
     if (pollRef.current) {
       clearInterval(pollRef.current);
@@ -26919,6 +26954,42 @@ function Workbench() {
     try {
       await navigator.clipboard.writeText(text);
       notify(`Markdown \u8868\u683C\u5DF2\u590D\u5236\uFF08${r.data.length} \u884C\uFF09\uFF0C\u53EF\u76F4\u63A5\u7C98\u8D34`, "ok", 3e3);
+    } catch {
+      notify("\u526A\u8D34\u677F\u4E0D\u53EF\u7528", "err");
+    }
+  };
+  const MAX_TBL_ROWS = 500;
+  const toggleRow = (ri) => setSelRows((old) => {
+    const n = new Set(old);
+    if (n.has(ri)) n.delete(ri);
+    else n.add(ri);
+    return n;
+  });
+  const toggleAll = (visibleCount) => setSelRows((old) => {
+    if (old.size === visibleCount && [...old].every((i) => i < visibleCount)) return /* @__PURE__ */ new Set();
+    return new Set(Array.from({ length: visibleCount }, (_, i) => i));
+  });
+  const copyInsert = async () => {
+    const r = activeTab?.result?.results?.[activeTab.resultIdx ?? 0];
+    if (!r || !r.data?.length) {
+      notify("\u5F53\u524D\u65E0\u7ED3\u679C\u53EF\u590D\u5236", "warn");
+      return;
+    }
+    const table = insertTable.trim();
+    if (!table) {
+      notify("\u8BF7\u5148\u5728\u300C\u8868\u540D\u300D\u91CC\u586B\u76EE\u6807\u8868", "warn");
+      return;
+    }
+    const visible = (r.data ?? []).slice(0, MAX_TBL_ROWS);
+    const rows = selRows.size ? [...selRows].sort((a, b) => a - b).map((i) => visible[i]).filter(Boolean) : visible;
+    if (!rows.length) {
+      notify("\u65E0\u53EF\u590D\u5236\u7684\u884C", "warn");
+      return;
+    }
+    const sql2 = buildInsert(table, r.field, rows);
+    try {
+      await navigator.clipboard.writeText(sql2);
+      notify(`INSERT \u5DF2\u590D\u5236\uFF08${rows.length} \u884C \u2192 ${table}\uFF09`, "ok", 3500);
     } catch {
       notify("\u526A\u8D34\u677F\u4E0D\u53EF\u7528", "err");
     }
@@ -27201,10 +27272,41 @@ function Workbench() {
                   h2(
                     "table",
                     { className: `${CSS_NS}tbl` },
-                    h2("thead", null, h2("tr", null, cur.field.map((f) => h2("th", { key: f }, f)))),
-                    h2("tbody", null, (cur.data ?? []).slice(0, 500).map((row, ri) => h2(
+                    h2("thead", null, h2(
                       "tr",
-                      { key: ri },
+                      null,
+                      h2(
+                        "th",
+                        { className: `${CSS_NS}chkCol` },
+                        h2("input", {
+                          type: "checkbox",
+                          checked: selRows.size > 0 && selRows.size === Math.min(cur.data?.length ?? 0, MAX_TBL_ROWS),
+                          onChange: () => toggleAll(Math.min(cur.data?.length ?? 0, MAX_TBL_ROWS)),
+                          title: "\u5168\u9009/\u53D6\u6D88\u5168\u9009"
+                        })
+                      ),
+                      cur.field.map((f) => h2("th", { key: f }, f))
+                    ))
+                  ),
+                  h2(
+                    "tbody",
+                    null,
+                    (cur.data ?? []).slice(0, MAX_TBL_ROWS).map((row, ri) => h2(
+                      "tr",
+                      {
+                        key: ri,
+                        "data-sel": selRows.has(ri) ? "" : void 0
+                      },
+                      h2(
+                        "td",
+                        { className: `${CSS_NS}chkCol` },
+                        h2("input", {
+                          type: "checkbox",
+                          checked: selRows.has(ri),
+                          onChange: () => toggleRow(ri),
+                          title: "\u52FE\u9009\u6B64\u884C\uFF0C\u590D\u5236\u4E3A INSERT"
+                        })
+                      ),
                       cur.field.map((f) => {
                         const ts = tryFormatTs(f, row[f]);
                         return h2("td", {
@@ -27216,17 +27318,30 @@ function Workbench() {
                           }
                         }, ts ? ts.text : String(row[f] ?? "NULL"));
                       })
-                    ))),
-                    (cur.data?.length ?? 0) > 500 ? h2("tr", null, h2("td", {
-                      colSpan: cur.field.length,
+                    )),
+                    (cur.data?.length ?? 0) > MAX_TBL_ROWS ? h2("tr", null, h2("td", {
+                      colSpan: cur.field.length + 1,
                       className: `${CSS_NS}muted`
-                    }, `\u4EC5\u663E\u793A\u524D 500 \u884C\uFF08\u5171 ${cur.data.length} \u884C\uFF0C\u5BFC\u51FA\u542B\u5168\u90E8\uFF09`)) : null
+                    }, `\u4EC5\u663E\u793A\u524D ${MAX_TBL_ROWS} \u884C\uFF08\u5171 ${cur.data.length} \u884C\uFF0C\u5BFC\u51FA\u542B\u5168\u90E8\uFF09`)) : null
                   )
                 ),
                 h2(
                   "div",
                   { className: `${CSS_NS}row` },
                   h2("span", { className: `${CSS_NS}muted` }, `\u8017\u65F6 ${qres?.query_time ?? "-"} ms`),
+                  h2("input", {
+                    className: `${CSS_NS}input`,
+                    style: { width: "120px", padding: "4px 8px", fontSize: "12px" },
+                    placeholder: "\u8868\u540D",
+                    value: insertTable,
+                    onChange: (e) => setInsertTable(e.target.value),
+                    title: "INSERT \u7684\u76EE\u6807\u8868\u540D\uFF08\u652F\u6301 db.table\uFF09"
+                  }),
+                  h2("button", {
+                    className: `${CSS_NS}btn`,
+                    onClick: copyInsert,
+                    title: selRows.size ? `\u590D\u5236\u52FE\u9009\u7684 ${selRows.size} \u884C\u4E3A INSERT` : "\u590D\u5236\u5168\u90E8\u884C\u4E3A INSERT"
+                  }, "\u590D\u5236 INSERT"),
                   h2("button", { className: `${CSS_NS}btn`, onClick: exportCsv }, "CSV"),
                   h2("button", { className: `${CSS_NS}btn`, onClick: exportXlsx }, "Excel"),
                   h2("button", { className: `${CSS_NS}btn`, onClick: copyMarkdown }, "\u590D\u5236 Markdown")
