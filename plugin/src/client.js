@@ -58,9 +58,10 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
 .${CSS_NS}tbl th{position:sticky;top:0;z-index:1;text-align:left;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);border-bottom:1px solid var(--dsw-alias-border-l1);white-space:nowrap;padding:6px 10px;font-weight:600}
 .${CSS_NS}tbl td{border-bottom:1px solid var(--dsw-alias-separator-primary);padding:5px 10px;white-space:nowrap;max-width:380px;overflow:hidden;text-overflow:ellipsis;cursor:copy}
 .${CSS_NS}tbl tr:hover td{background:var(--dsw-alias-interactive-bg-hover)}
-.${CSS_NS}tbl tr[data-sel] td{background:rgba(59,130,246,.10)}
-.${CSS_NS}tbl th.${CSS_NS}chkCol,.${CSS_NS}tbl td.${CSS_NS}chkCol{width:30px;min-width:30px;max-width:30px;text-align:center;padding:5px 4px;cursor:default}
-.${CSS_NS}tbl th.${CSS_NS}chkCol input,.${CSS_NS}tbl td.${CSS_NS}chkCol input{width:14px;height:14px;margin:0;cursor:pointer;vertical-align:middle;accent-color:var(--dsw-alias-state-business-primary)}
+.${CSS_NS}tbl tr[data-sel] td{background:rgba(59,130,246,.13)}
+.${CSS_NS}tbl tr[data-sel] td.${CSS_NS}chkCol{box-shadow:inset 3px 0 0 var(--dsw-alias-state-business-primary)}
+.${CSS_NS}tbl th.${CSS_NS}chkCol,.${CSS_NS}tbl td.${CSS_NS}chkCol{width:1%;text-align:center;vertical-align:middle;padding:5px 10px;cursor:default}
+.${CSS_NS}tbl th.${CSS_NS}chkCol input,.${CSS_NS}tbl td.${CSS_NS}chkCol input{width:15px;height:15px;margin:0;cursor:pointer;accent-color:var(--dsw-alias-state-business-primary);display:inline-block;vertical-align:middle}
 .${CSS_NS}tabs{display:flex;gap:6px;flex-wrap:wrap}
 .${CSS_NS}tab{color:var(--dsw-alias-label-secondary);border:1px solid var(--dsw-alias-border-l1);border-radius:6px;cursor:pointer;background:var(--dsw-alias-bg-layer-2);padding:3px 10px;font-size:12px}
 .${CSS_NS}tab[data-active]{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-state-business-primary)}

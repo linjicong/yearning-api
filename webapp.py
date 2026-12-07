@@ -328,6 +328,14 @@ th,td{border-bottom:1px solid var(--border); padding:5px 10px; text-align:left; 
 th{background:var(--panel2); position:sticky; top:0; cursor:pointer; user-select:none}
 td:hover{overflow:visible; white-space:normal}
 td:active{user-select:all}
+/* 结果行勾选（复制为 INSERT 用） */
+th.chk-col,td.chk-col{width:1%; padding:5px 10px; text-align:center;
+  vertical-align:middle; cursor:default}
+td.chk-col:active{user-select:none}
+th.chk-col input,td.chk-col input{width:15px; height:15px; margin:0; cursor:pointer;
+  accent-color:var(--accent); display:inline-block; vertical-align:middle}
+tr.sel td{background:rgba(59,130,246,.13)}
+tr.sel td.chk-col{box-shadow:inset 3px 0 0 var(--accent)}
 #result-meta{color:var(--muted); font-size:12px; margin-top:8px; display:flex; gap:14px; flex-wrap:wrap}
 /* 历史 */
 #historybox{background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px 12px}
@@ -430,7 +438,12 @@ td:active{user-select:all}
       <div id="result-tabs"></div>
       <div class="tbl-wrap"><table id="result-tbl"><thead></thead><tbody></tbody></table></div>
       <div id="result-meta"></div>
-      <div style="margin-top:8px"><button id="btn-csv">导出 CSV</button></div>
+      <div class="row" style="margin-top:8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+        <input id="ins-table" placeholder="表名" style="width:132px"
+          title="INSERT 的目标表名（支持 db.table）">
+        <button id="btn-insert">复制 INSERT</button>
+        <button id="btn-csv">导出 CSV</button>
+      </div>
     </div>
 
     <div id="historybox">
@@ -451,6 +464,8 @@ let curSource = null;      // {source, id_c, source_id}
 let curResults = [];       // [{field, data}]
 let curResultIdx = 0;
 let pollTimer = null;
+let selRows = new Set();   // 勾选的结果行号（当前结果集，渲染时重建）
+let MAX_ROWS = 500;        // 结果表格渲染上限（勾选/全选只作用于可见行）
 
 function toast(msg, kind="info", ms=3800){
   const t = document.createElement("div");
@@ -710,6 +725,7 @@ async function runQuery(sql, schema){
 function renderResults(j){
   const box = $("#resultbox");
   box.classList.remove("hidden");
+  selRows = new Set();   // 新结果集清空勾选
   const tabs = $("#result-tabs");
   tabs.innerHTML = "";
   if (!curResults.length){
@@ -725,6 +741,7 @@ function renderResults(j){
     t.textContent = `结果 ${i+1}（${r.data.length} 行）`;
     t.onclick = () => {
       curResultIdx = i;
+      selRows = new Set();   // 切换结果集清空勾选
       $$("#result-tabs .tab").forEach((x, k) => x.classList.toggle("active", k === i));
       renderTable();
     };
@@ -746,15 +763,36 @@ function renderTable(){
   thead.innerHTML = "";
   tbody.innerHTML = "";
   const trh = document.createElement("tr");
+  // 表头：全选复选框 + 列名
+  const thAll = document.createElement("th");
+  thAll.className = "chk-col";
+  const cbAll = document.createElement("input");
+  cbAll.type = "checkbox";
+  cbAll.title = "全选/取消全选";
+  const visibleCount = Math.min(r.data.length, MAX_ROWS);
+  cbAll.checked = selRows.size > 0 && selRows.size === visibleCount;
+  cbAll.onchange = () => toggleAll(visibleCount);
+  thAll.appendChild(cbAll);
+  trh.appendChild(thAll);
   for (const f of r.field){
     const th = document.createElement("th");
     th.textContent = f;
     trh.appendChild(th);
   }
   thead.appendChild(trh);
-  const MAXROWS = 500;
-  r.data.slice(0, MAXROWS).forEach(row => {
+  r.data.slice(0, MAX_ROWS).forEach((row, ri) => {
     const tr = document.createElement("tr");
+    if (selRows.has(ri)) tr.className = "sel";
+    // 行首勾选列
+    const tdChk = document.createElement("td");
+    tdChk.className = "chk-col";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = selRows.has(ri);
+    cb.title = "勾选此行，复制为 INSERT";
+    cb.onchange = () => toggleRow(ri);
+    tdChk.appendChild(cb);
+    tr.appendChild(tdChk);
     for (const f of r.field){
       const td = document.createElement("td");
       const v = row[f];
@@ -764,21 +802,21 @@ function renderTable(){
     }
     tbody.appendChild(tr);
   });
-  if (r.data.length > MAXROWS){
+  if (r.data.length > MAX_ROWS){
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = r.field.length;
+    td.colSpan = r.field.length + 1;
     td.style.color = "var(--muted)";
-    td.textContent = `仅显示前 ${MAXROWS} 行（共 ${r.data.length} 行，导出 CSV 含全部）`;
+    td.textContent = `仅显示前 ${MAX_ROWS} 行（共 ${r.data.length} 行，导出 CSV 含全部）`;
     tr.appendChild(td);
     tbody.appendChild(tr);
   }
 }
 
-// 单元格点击复制
+// 单元格点击复制（勾选列不参与，避免点复选框把空值复制到剪贴板）
 $("#result-tbl").addEventListener("click", (e) => {
   const td = e.target.closest("td");
-  if (!td) return;
+  if (!td || td.classList.contains("chk-col")) return;
   const text = td.textContent;
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(
     () => toast("已复制: " + text.slice(0, 60), "ok", 1500),
@@ -786,6 +824,16 @@ $("#result-tbl").addEventListener("click", (e) => {
 });
 
 // ---------- CSV 导出 ----------
+
+// 复制为 INSERT 的表名输入：恢复上次填写 + 记住本次
+let insertTable = lsGetAll().insertTable || "";
+const insInput = $("#ins-table");
+insInput.value = insertTable;
+insInput.addEventListener("input", (e) => {
+  insertTable = e.target.value;
+  lsSet({ insertTable });
+});
+$("#btn-insert").onclick = copyInsert;
 
 $("#btn-csv").onclick = () => {
   const r = curResults[curResultIdx];
@@ -810,6 +858,82 @@ function csvCell(v){
   const s = String(v);
   if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
   return s;
+}
+
+// ---------- 复制为 INSERT（单选/多选结果行） ----------
+// 记住上次填的目标表名
+const LS_KEY = "yearning-webapp:ui";
+const lsGetAll = () => { try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch { return {}; } };
+const lsSet = (patch) => { try { localStorage.setItem(LS_KEY, JSON.stringify({ ...lsGetAll(), ...patch })); } catch {} };
+
+// 列名是否带时间语义（判断裸 unix 秒/毫秒要不要保持数字，防止误转日期串）
+const TS_NAME_RE = /(time|date|_at$|^at$|^ts$|created|updated|expire|approve)/i;
+const fmtTsName = (name) => TS_NAME_RE.test(String(name));
+
+// 数据库真实值 → SQL 字面量。要的是"库里存的值"，不是界面上的展示值：
+// NULL→NULL；number→裸数字；boolean→1/0；Protobuf Timestamp→FROM_UNIXTIME(秒[.毫秒])；
+// 时间语义列里的裸 unix 秒/毫秒→保持裸数字；其余→单引号字符串（' 用 '' 转义）。
+function sqlLiteral(name, v){
+  if (v === null || v === undefined) return "NULL";
+  if (typeof v === "number") return Number.isFinite(v) ? String(v) : "NULL";
+  if (typeof v === "boolean") return v ? "1" : "0";
+  const s = String(v);
+  const m = s.match(/^Timestamp\(seconds=(\d+)(?:,\s*nanoseconds=(\d+))?\)$/i);
+  if (m){
+    const nano = Number(m[2] ?? 0);
+    const frac = nano ? String(Math.floor(nano / 1e6)).padStart(3, "0") : "";
+    return `FROM_UNIXTIME(${m[1]}${frac ? "." + frac : ""})`;
+  }
+  if (fmtTsName(name) && /^\d{10,13}$/.test(s)) return s;
+  return `'${s.replace(/'/g, "''")}'`;
+}
+
+// 标识符反引号包裹；支持 `db`.`table` 或 db.table 输入（用户可能已带反引号）
+function quoteIdent(s){
+  const t = String(s).replace(/`/g, "");
+  return "`" + t.replace(/\./g, "`.`") + "`";
+}
+
+// 生成单条/多行 INSERT：field 为列名数组，rows 为数据对象数组
+function buildInsert(table, field, rows){
+  const cols = field.map(quoteIdent);
+  const tuples = rows.map((row) => `(${field.map((f) => sqlLiteral(f, row[f])).join(", ")})`);
+  return `INSERT INTO ${quoteIdent(table)} (${cols.join(", ")})\nVALUES\n${tuples.join(",\n")};`;
+}
+
+function currentResult(){
+  return curResults[curResultIdx] || null;
+}
+
+function toggleRow(ri){
+  if (selRows.has(ri)) selRows.delete(ri); else selRows.add(ri);
+  renderTable();
+}
+
+function toggleAll(visibleCount){
+  const allSel = selRows.size === visibleCount && [...selRows].every((i) => i < visibleCount);
+  selRows = allSel ? new Set() : new Set(Array.from({ length: visibleCount }, (_, i) => i));
+  renderTable();
+}
+
+async function copyInsert(){
+  const r = currentResult();
+  if (!r || !r.data.length){ toast("当前无结果可复制", "warn"); return; }
+  const table = insertTable.trim();
+  if (!table){ toast("请先在「表名」里填目标表", "warn"); return; }
+  const visible = r.data.slice(0, MAX_ROWS);
+  // 有勾选 → 用勾选行（按行号升序）；没勾选 → 复制全部可见行
+  const rows = selRows.size
+    ? [...selRows].sort((a, b) => a - b).map((i) => visible[i]).filter(Boolean)
+    : visible;
+  if (!rows.length){ toast("无可复制的行", "warn"); return; }
+  const sql = buildInsert(table, r.field, rows);
+  try{
+    await navigator.clipboard.writeText(sql);
+    toast(`INSERT 已复制（${rows.length} 行 → ${table}）`, "ok");
+  }catch{
+    toast("剪贴板不可用", "err");
+  }
 }
 
 // ---------- 历史 ----------
