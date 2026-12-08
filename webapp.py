@@ -610,10 +610,12 @@ async function refreshSources(){
   if (!data.length){ box.innerHTML = '<div class="meta" style="font-size:12px">无可用数据源</div>'; return; }
   // 恢复选中
   let restored = false;
+  let first = null;   // {s, card} 第一个数据源，用于唯一源时自动选中
   for (const s of data){
     const card = document.createElement("div");
     card.className = "src-card" + (curSource && curSource.source_id === s.source_id ? " active" : "");
     if (curSource && curSource.source_id === s.source_id) restored = true;
+    if (!first) first = { s, card };
     card.innerHTML = `<div class="name">${esc(s.source)}</div>
       <div class="sub">${esc(s.id_c || s.idc || "")}</div>
       <div class="sub">${esc(s.source_id)}</div>`;
@@ -621,6 +623,10 @@ async function refreshSources(){
     box.appendChild(card);
   }
   if (!restored) curSource = null;
+  // 自动选中：已批准工单时后端只返回 1 个数据源 → 直接选中并加载库，省一次点击
+  if (!restored && data.length === 1 && first){
+    selectSource(first.s, first.card);
+  }
 }
 
 function selectSource(s, card){
