@@ -26181,6 +26181,7 @@ var { tags } = require_dist6();
 var { analyzeSqlContext: analyzeSqlContext2, buildSqlCompletionItems: buildSqlCompletionItems2, planFieldLookups: planFieldLookups2 } = (init_sql_completion(), __toCommonJS(sql_completion_exports));
 var h = React.createElement;
 var API = "/api/yearning";
+var PANEL_BUILD = "v1.0.2 (2026-12-08 15:31)";
 var CSS_NS = "ynp";
 var css = `
 .${CSS_NS}view{height:100%;min-height:0;overflow:hidden}
@@ -27092,7 +27093,7 @@ function Workbench() {
       h2(
         "div",
         { className: `${CSS_NS}head` },
-        h2("span", { className: `${CSS_NS}title` }, "Yearning \u67E5\u8BE2\u5DE5\u4F5C\u53F0"),
+        h2("span", { className: `${CSS_NS}title` }, `Yearning \u67E5\u8BE2\u5DE5\u4F5C\u53F0 ${PANEL_BUILD}`),
         h2("span", { className: `${CSS_NS}meta` }, `${state.user}${state.real_name ? " \xB7 " + state.real_name : ""} @ ${state.host}`),
         h2("button", { className: `${CSS_NS}btn`, onClick: async () => {
           await apiCall("logout");

@@ -18,6 +18,8 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
     const h = React.createElement;
 
     const API = '/api/yearning';
+    // 面板版本标识：每次构建更新，显示在面板标题处，用于确认加载的是不是最新构建
+    const PANEL_BUILD = 'v1.0.2 (2026-12-08 15:31)';
     const CSS_NS = 'ynp';
 
     // ---------- styles (theme tokens only) ----------
@@ -923,7 +925,7 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
       return h2('div', { className: `${CSS_NS}view` },
         h2('div', { className: `${CSS_NS}panel` },
           h2('div', { className: `${CSS_NS}head` },
-            h2('span', { className: `${CSS_NS}title` }, 'Yearning 查询工作台'),
+            h2('span', { className: `${CSS_NS}title` }, `Yearning 查询工作台 ${PANEL_BUILD}`),
             h2('span', { className: `${CSS_NS}meta` }, `${state.user}${state.real_name ? ' · ' + state.real_name : ''} @ ${state.host}`),
             h2('button', { className: `${CSS_NS}btn`, onClick: async () => {
               await apiCall('logout');
