@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yearning 查询工作台</title>
+<style>
+:root{
+  --bg:#0f1419; --panel:#161d27; --panel2:#1b2430; --border:#2a3546;
+  --text:#d5dce6; --muted:#7b8a9d; --accent:#3b82f6; --accent2:#60a5fa;
+  --ok:#34d399; --warn:#fbbf24; --err:#f87171; --mono:'Cascadia Code',Consolas,monospace;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+body{background:var(--bg); color:var(--text); font:14px/1.6 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif; min-height:100vh}
+button{cursor:pointer; border:1px solid var(--border); background:var(--panel2); color:var(--text); padding:6px 14px; border-radius:6px; font-size:13px; transition:.15s}
+button:hover:not(:disabled){border-color:var(--accent)}
+button.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+button.primary:hover:not(:disabled){background:var(--accent2)}
+button:disabled{opacity:.45; cursor:not-allowed}
+input,select,textarea{background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:7px 10px; border-radius:6px; font-size:13px; outline:none; width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+textarea{font-family:var(--mono); font-size:13px; line-height:1.5; resize:vertical}
+.badge{display:inline-block; padding:2px 10px; border-radius:99px; font-size:12px; font-weight:500}
+.badge.ok{background:rgba(52,211,153,.15); color:var(--ok)}
+.badge.warn{background:rgba(251,191,36,.15); color:var(--warn)}
+.badge.err{background:rgba(248,113,113,.15); color:var(--err)}
+.badge.muted{background:rgba(123,138,157,.15); color:var(--muted)}
+#topbar{display:flex; align-items:center; gap:14px; padding:10px 18px; background:var(--panel); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:10}
+#topbar .title{font-weight:700; font-size:15px}
+#topbar .spacer{flex:1}
+#topbar .meta{color:var(--muted); font-size:12px}
+#main{display:flex; min-height:calc(100vh - 46px)}
+#left{width:280px; min-width:220px; border-right:1px solid var(--border); padding:14px; display:flex; flex-direction:column; gap:10px; background:var(--panel)}
+#right{flex:1; padding:14px 18px; display:flex; flex-direction:column; gap:12px; overflow:auto}
+#login-wrap{display:flex; align-items:center; justify-content:center; min-height:calc(100vh - 46px)}
+#login-card{width:360px; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:28px; display:flex; flex-direction:column; gap:14px}
+#login-card h2{font-size:17px}
+#login-card label{font-size:12px; color:var(--muted); display:block; margin-bottom:4px}
+.src-card{border:1px solid var(--border); border-radius:8px; padding:10px 12px; cursor:pointer; background:var(--panel2); transition:.15s}
+.src-card:hover{border-color:var(--accent)}
+.src-card.active{border-color:var(--accent); background:rgba(59,130,246,.12)}
+.src-card .name{font-weight:600}
+.src-card .sub{color:var(--muted); font-size:11px; margin-top:2px; word-break:break-all}
+#statusbar{display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px 14px}
+#statusbar .item{display:flex; align-items:center; gap:6px; font-size:13px}
+.box{background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px; display:flex; flex-direction:column; gap:10px}
+#tab-bar{display:flex; gap:4px; flex-wrap:wrap; align-items:center}
+.tab{padding:3px 10px; border-radius:6px; border:1px solid var(--border); font-size:12px; cursor:pointer; background:var(--panel2); color:var(--muted); user-select:none}
+.tab.active{border-color:var(--accent); color:var(--accent2)}
+.tab .tab-x{margin-left:8px; color:var(--muted); font-weight:700}
+.tab .tab-x:hover{color:var(--err)}
+.row{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.row select{width:220px}
+.meta{color:var(--muted); font-size:12px}
+#sql-editor{min-height:110px}
+#result-tabs{display:flex; gap:6px; flex-wrap:wrap}
+#result-tabs .rtab{padding:4px 12px; border-radius:6px; border:1px solid var(--border); font-size:12px; cursor:pointer; background:var(--panel2)}
+#result-tabs .rtab.active{border-color:var(--accent); color:var(--accent2)}
+.tbl-wrap{overflow:auto; max-height:420px; border:1px solid var(--border); border-radius:6px}
+table{border-collapse:collapse; width:100%; min-width:max-content; table-layout:auto; font-size:12.5px; font-family:var(--mono)}
+th,td{border-bottom:1px solid var(--border); border-right:1px solid var(--border); padding:5px 10px; text-align:left; white-space:nowrap; max-width:420px; overflow:hidden; text-overflow:ellipsis}
+th{background:var(--panel2); position:sticky; top:0; cursor:pointer; user-select:none}
+td:hover{overflow:visible; white-space:normal}
+td:active{user-select:all}
+th.chk-col,td.chk-col{width:26px; padding:5px 4px; text-align:center; vertical-align:middle; cursor:default}
+td.chk-col:active{user-select:none}
+th.chk-col input,td.chk-col input{width:15px; height:15px; margin:0; cursor:pointer; accent-color:var(--accent); display:inline-block; vertical-align:middle}
+tr.sel td{background:rgba(59,130,246,.13)}
+tr.sel td.chk-col{box-shadow:inset 3px 0 0 var(--accent)}
+#result-meta{color:var(--muted); font-size:12px; display:flex; gap:14px; flex-wrap:wrap}
+.tpl-item{display:flex; gap:10px; align-items:center; font-size:12px; padding:4px 2px; border-radius:5px; cursor:pointer}
+.tpl-item:hover{background:var(--panel2)}
+.tpl-item .tn{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--mono)}
+.tpl-item .del{color:var(--muted); font-weight:700}
+.tpl-item .del:hover{color:var(--err)}
+#historybox{background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px 12px}
+#historybox h4{font-size:12px; color:var(--muted); margin-bottom:6px}
+.hitem{display:flex; gap:10px; font-size:12px; padding:5px 4px; border-radius:4px; cursor:pointer; align-items:baseline}
+.hitem:hover{background:var(--panel2)}
+.hitem .ts{color:var(--muted); min-width:64px}
+.hitem .sql{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--mono); font-size:11.5px}
+.hitem .ms{color:var(--muted)}
+.hitem .hres{font-size:11px; padding:1px 8px; border:1px solid var(--border); border-radius:6px}
+#order-head{display:flex; cursor:pointer; align-items:center; gap:8px}
+#order-body{display:flex; flex-direction:column; gap:10px}
+.oitem{display:flex; gap:10px; align-items:center; font-size:12px; padding:4px 2px; border-bottom:1px solid var(--border)}
+.oitem .o-sql{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--mono); font-size:11.5px}
+.audit-item{font-size:12px; padding:3px 8px; border-radius:5px; margin-top:4px}
+.audit-item.l2{background:rgba(248,113,113,.12); color:var(--err)}
+.audit-item.l1{background:rgba(251,191,36,.12); color:var(--warn)}
+.audit-item.l0{background:rgba(52,211,153,.12); color:var(--ok)}
+#toast{position:fixed; top:60px; right:18px; z-index:100; display:flex; flex-direction:column; gap:8px}
+.toast{background:var(--panel); border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:6px; padding:10px 14px; min-width:260px; max-width:440px; font-size:13px; box-shadow:0 4px 16px rgba(0,0,0,.4)}
+.toast.ok{border-left-color:var(--ok)}
+.toast.err{border-left-color:var(--err)}
+.toast.warn{border-left-color:var(--warn)}
+.poll-dot{display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--warn); animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
+.hidden{display:none!important}
+.section-title{font-size:12px; color:var(--muted); margin:4px 0 2px; letter-spacing:.5px}
+#applybox{background:var(--panel); border:1px dashed var(--border); border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:8px}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <span class="title">🧭 Yearning 查询工作台</span>
+  <span id="tb-meta" class="meta"></span>
+  <span class="spacer"></span>
+  <span id="tb-user" class="meta"></span>
+  <button id="btn-logout" class="hidden">退出登录</button>
+</div>
+
+<div id="login-wrap" class="hidden">
+  <div id="login-card">
+    <h2>登录 Yearning</h2>
+    <div><label>实例地址</label><input id="lg-host" placeholder="https://yearning.example.com"></div>
+    <div><label>用户名</label><input id="lg-user" autocomplete="username"></div>
+    <div><label>密码</label><input id="lg-pass" type="password" autocomplete="current-password"></div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="lg-ldap" style="width:auto"><label for="lg-ldap" style="margin:0;color:var(--text);font-size:13px">LDAP 登录</label>
+    </div>
+    <button id="btn-login" class="primary" style="padding:9px">登 录</button>
+    <div id="lg-err" style="color:var(--err); font-size:12px"></div>
+  </div>
+</div>
+
+<div id="main" class="hidden">
+  <div id="left">
+    <div class="section-title">数据源（有权限的查询源）</div>
+    <div id="src-list" style="display:flex;flex-direction:column;gap:8px;overflow:auto"></div>
+    <button id="btn-refresh-src">刷新数据源</button>
+    <div id="applybox">
+      <div class="section-title">查询工单</div>
+      <input id="ap-text" placeholder="工单说明（选填）">
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin:0">
+        <input type="checkbox" id="ap-export" style="width:auto"> 申请导出
+      </label>
+      <button id="btn-apply" class="primary">提交查询工单</button>
+      <div class="row">
+        <button id="btn-poll" style="flex:1">轮询等待批准</button>
+        <button id="btn-end">结束工单</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="right">
+    <div id="statusbar">
+      <div class="item"><span>查询审核:</span> <span id="st-audit">-</span></div>
+      <div class="item"><span>当前工单:</span> <span id="st-order">-</span></div>
+      <div class="item hidden" id="st-polling"><span class="poll-dot"></span><span>等待批准中…</span></div>
+    </div>
+
+    <!-- 查询区 -->
+    <div id="querybox" class="box">
+      <div id="tab-bar"></div>
+      <div class="row">
+        <select id="q-schema"><option value="">选择数据源后加载库…</option></select>
+        <span id="q-src" class="meta"></span>
+      </div>
+      <div class="row">
+        <select id="q-table" style="width:200px" disabled><option value="">插入表名（选库后加载）</option></select>
+        <button id="btn-refresh-cache">刷新缓存</button>
+      </div>
+      <textarea id="sql-editor" placeholder="SELECT …（请自行加 LIMIT）" spellcheck="false"></textarea>
+      <div class="row">
+        <button id="btn-run" class="primary">▶ 执行查询</button>
+        <span id="run-meta" class="meta"></span>
+        <span class="meta">Ctrl+Enter 执行</span>
+      </div>
+
+      <div id="resultbox" class="hidden">
+        <div id="result-tabs"></div>
+        <div class="tbl-wrap"><table id="result-tbl"><thead></thead><tbody></tbody></table></div>
+        <div id="result-meta"></div>
+        <div class="row">
+          <button id="btn-insert">复制 INSERT</button>
+          <button id="btn-csv">导出 CSV</button>
+          <button id="btn-xlsx">导出 Excel</button>
+          <button id="btn-md">复制 Markdown</button>
+        </div>
+      </div>
+
+      <!-- SQL 模板库 -->
+      <div id="tplbox" class="box" style="background:var(--panel2)">
+        <div class="row">
+          <span class="meta" style="flex:1">SQL 模板</span>
+          <input id="tpl-name" placeholder="模板名" style="width:120px">
+          <button id="btn-save-tpl">存为模板</button>
+        </div>
+        <div id="tpl-list"><span class="meta">（无模板）</span></div>
+      </div>
+    </div>
+
+    <!-- DDL/DML 工单区 -->
+    <div id="orderzone" class="box">
+      <div id="order-head">
+        <span class="meta" style="font-weight:700" id="order-toggle">▸ SQL 工单（DDL/DML 变更）</span>
+        <span class="meta" style="flex:1" id="order-hint">点击展开</span>
+        <button id="btn-refresh-orders" class="hidden">刷新工单</button>
+      </div>
+      <div id="order-body" class="hidden">
+        <div class="row">
+          <select id="order-src" style="width:230px"><option value="">选择变更数据源…</option></select>
+          <select id="order-schema" style="width:180px"><option value="">选择库…</option></select>
+          <select id="order-kind" style="width:120px"><option value="1">DML</option><option value="0">DDL</option></select>
+        </div>
+        <textarea id="order-sql" placeholder="变更 SQL（DDL/DML）" spellcheck="false"></textarea>
+        <div class="row">
+          <button id="btn-test" class="primary">预检</button>
+          <span id="test-meta" class="meta"></span>
+        </div>
+        <div id="order-audit"></div>
+        <div class="row">
+          <input id="order-text" placeholder="工单说明（选填）" style="flex:1">
+          <label class="meta" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="order-backup" style="width:auto" checked> 备份</label>
+          <button id="btn-post" disabled>提交工单</button>
+        </div>
+        <div id="order-list"></div>
+      </div>
+    </div>
+
+    <!-- 历史 -->
+    <div id="historybox">
+      <h4>查询历史</h4>
+      <div id="history-list"><div class="meta" style="font-size:12px">暂无</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+
+// ---------- 持久化（localStorage） ----------
+const LS = 'yearning-web:ui';
+const TTL = 30 * 24 * 3600 * 1000;
+function loadLS(){ try{ const j = JSON.parse(localStorage.getItem(LS)||'{}'); if(!j || typeof j!=='object') return {}; if(Date.now()-(j.ts||0)>TTL) return {}; return j; }catch{ return {}; } }
+function saveLS(patch){ try{ localStorage.setItem(LS, JSON.stringify({...loadLS(), ...patch, ts:Date.now()})); return true; }catch{ return false; } }
+
+// ---------- 状态 ----------
+let state = null;
+let curSource = null;
+let sources = null;
+let schemas = [];
+let schema = '';
+let tables = null;      // null=加载中
+let curResults = [];    // 当前结果（由 activeTab 派生）
+let curResultIdx = 0;
+let lastQuerySql = '';
+let selRows = new Set();
+const MAX_ROWS = 500;
+
+// 多查询 tab
+let tabs = [];
+let activeId = null;
+function newTabObj(sql){ return { id:'t'+Date.now()+Math.floor(Math.random()*1000), sql: sql||'', schema:'', result:null, resultIdx:0, busy:false, resultSql:'' }; }
+function activeTab(){ return tabs.find(t=>t.id===activeId) || tabs[0]; }
+function getTabSchema(t){ const m = loadLS().schemas||{}; return t && t.schema ? t.schema : (m[curSource && curSource.source_id] || ''); }
+
+// 工单区状态
+let orderOpen = loadLS().orderOpen === true;
+let orderSrc = null, orderSchemas = [], orderSchema = '', orderKind = 1;
+let auditResult = null;   // {unavailable, items, ts}
+let orders = null;
+
+// ---------- 基础 ----------
+function toast(msg, kind='info', ms=3800){
+  const t = document.createElement('div');
+  t.className = 'toast ' + (kind==='info'?'':kind);
+  t.textContent = msg; $('#toast').appendChild(t);
+  setTimeout(()=>t.remove(), ms);
+}
+async function api(path, opts){
+  const r = await fetch(path, opts);
+  let j = null; try{ j = await r.json(); }catch{}
+  if (r.status===401 || (j && j.code===401)){ showLogin('登录已过期，请重新登录'); throw new Error(j?j.error:'未登录'); }
+  return j || {};
+}
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function showLogin(msg){ $('#login-wrap').classList.remove('hidden'); $('#main').classList.add('hidden'); $('#btn-logout').classList.add('hidden'); $('#tb-user').textContent=''; stopPoll(); if(msg) $('#lg-err').textContent = msg; }
+function showMain(){ $('#login-wrap').classList.add('hidden'); $('#main').classList.remove('hidden'); $('#btn-logout').classList.remove('hidden'); }
+
+// ---------- 登录 ----------
+async function tryAutoLogin(){
+  const st = await api('/api/state');
+  $('#lg-host').value = st.default_host || 'https://yearning.example.com';
+  if (!st.logged_in){ showLogin(); return; }
+  state = st; showMain();
+  $('#tb-user').textContent = `${st.user}${st.real_name?' · '+st.real_name:''}`;
+  $('#tb-meta').textContent = st.host;
+  if (st.error) toast(st.error, 'err', 6000);
+  await refreshAll();
+  if (orderOpen){ loadChangeSources(); refreshOrders(); }
+}
+$('#btn-login').onclick = async () => {
+  const btn = $('#btn-login'); btn.disabled=true; btn.textContent='登录中…'; $('#lg-err').textContent='';
+  try{
+    const j = await api('/api/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({host:$('#lg-host').value, username:$('#lg-user').value, password:$('#lg-pass').value, ldap:$('#lg-ldap').checked})});
+    if (j.error){ $('#lg-err').textContent = j.error; return; }
+    $('#lg-pass').value=''; showMain();
+    $('#tb-user').textContent = `${j.user}${j.real_name?' · '+j.real_name:''}`; $('#tb-meta').textContent = j.host;
+    toast(`登录成功：${j.user}`, 'ok'); await refreshAll();
+  }catch(e){ $('#lg-err').textContent = String(e.message||e); }
+  finally{ btn.disabled=false; btn.textContent='登 录'; }
+};
+$('#lg-pass').addEventListener('keydown', (e)=>{ if(e.key==='Enter') $('#btn-login').click(); });
+$('#btn-logout').onclick = async () => { await api('/api/logout', {method:'POST'}); location.reload(); };
+
+// ---------- 状态/数据源 ----------
+async function refreshAll(){ await Promise.all([refreshStatus(), refreshSources()]); }
+async function refreshStatus(){
+  const j = await api('/api/status'); if (j.error){ toast(j.error,'err'); return; }
+  const audit = j.audit||{};
+  $('#st-audit').innerHTML = audit.status ? '<span class="badge warn">开 · 查询需工单</span>' : '<span class="badge ok">关 · 直接可查</span>';
+  renderOrderState(j.query_valid, audit.status);
+}
+function renderOrderState(valid, auditOn){
+  const el = $('#st-order');
+  if (valid===null || valid===undefined){ el.innerHTML='<span class="badge muted">未知</span>'; return; }
+  if (valid===false) el.innerHTML='<span class="badge ok">已批准 · 可查询</span>';
+  else if (auditOn) el.innerHTML='<span class="badge warn">无有效工单 · 需申请</span>';
+  else el.innerHTML='<span class="badge ok">无需工单</span>';
+}
+async function refreshSources(){
+  const j = await api('/api/sources'); const box = $('#src-list'); box.innerHTML='';
+  if (j.error){ toast(j.error,'err'); return; }
+  const data = j.data||[]; sources = data;
+  if (!data.length){ box.innerHTML='<div class="meta" style="font-size:12px">无可用数据源</div>'; return; }
+  let restored=false, first=null;
+  for (const s of data){
+    const card = document.createElement('div');
+    card.className = 'src-card' + (curSource && curSource.source_id===s.source_id ? ' active':'');
+    if (curSource && curSource.source_id===s.source_id) restored=true;
+    if (!first) first={s,card};
+    card.innerHTML = `<div class="name">${esc(s.source)}</div><div class="sub">${esc(s.id_c||s.idc||'')}</div><div class="sub">${esc(s.source_id)}</div>`;
+    card.onclick = ()=> selectSource(s, card);
+    box.appendChild(card);
+  }
+  if (!restored) curSource=null;
+  if (!restored && data.length===1 && first) selectSource(first.s, first.card);
+}
+function selectSource(s, card){
+  curSource = s;
+  $$('.src-card').forEach(c=>c.classList.remove('active')); card.classList.add('active');
+  $('#q-src').textContent = `${s.source} · ${s.source_id}`;
+  loadSchemas(s.source_id);
+}
+async function loadSchemas(sid){
+  const sel = $('#q-schema'); sel.innerHTML='<option value="">加载中…</option>';
+  const j = await api('/api/schemas?source_id='+encodeURIComponent(sid));
+  sel.innerHTML='';
+  if (j.error){ sel.innerHTML='<option value="">加载失败</option>'; toast(j.error,'err'); return; }
+  const list = j.data||[];
+  if (!list.length){ sel.innerHTML='<option value="">（无库）</option>'; return; }
+  const remembered = (loadLS().schemas||{})[sid];
+  for (const d of list){ const o=document.createElement('option'); o.value=o.textContent=d; sel.appendChild(o); }
+  const use = list.includes(remembered) ? remembered : list[0];
+  sel.value = use; setSchema(use);
+}
+function setSchema(v){
+  schema = v;
+  if (curSource) { const m = {...(loadLS().schemas||{})}; m[curSource.source_id]=v; saveLS({schemas:m}); }
+  const t = activeTab(); if (t) t.schema = v;
+  loadTables(curSource && curSource.source_id, v);
+}
+$('#q-schema').onchange = (e)=> setSchema(e.target.value);
+
+async function loadTables(sid, sch, refresh){
+  const sel = $('#q-table');
+  if (!sid || !sch){ sel.innerHTML='<option value="">插入表名（选库后加载）</option>'; sel.disabled=true; tables=[]; return; }
+  tables = null; sel.innerHTML='<option value="">表名加载中…</option>'; sel.disabled=true;
+  const j = await api(`/api/tables?source_id=${encodeURIComponent(sid)}&schema=${encodeURIComponent(sch)}${refresh?'&refresh=1':''}`);
+  sel.innerHTML='';
+  const list = j.data||[]; tables = list;
+  if (!list.length){ sel.innerHTML='<option value="">（无表名）</option>'; return; }
+  const hint=document.createElement('option'); hint.value=''; hint.textContent=`插入表名（${list.length} 张表）`; sel.appendChild(hint);
+  for (const t of list){ const o=document.createElement('option'); o.value=o.textContent=t; sel.appendChild(o); }
+  sel.disabled=false;
+}
+$('#q-table').onchange = (e)=>{ if(!e.target.value) return; const t=activeTab(); const nv = t.sql ? t.sql+' '+e.target.value : e.target.value; setEditor(nv); e.target.value=''; };
+$('#btn-refresh-cache').onclick = ()=>{ if (curSource && schema){ loadSchemas(curSource.source_id); loadTables(curSource.source_id, schema, true); toast('缓存已刷新','ok',2000);} else toast('先选数据源/库','warn'); };
+$('#btn-refresh-src').onclick = refreshSources;
+
+// ---------- 多 tab ----------
+function renderTabs(){
+  const bar = $('#tab-bar'); bar.innerHTML='';
+  tabs.forEach((t,i)=>{
+    const el = document.createElement('span');
+    el.className = 'tab'+(t.id===activeId?' active':'');
+    el.title = t.sql || ('查询 '+(i+1));
+    const label = t.sql ? t.sql.replace(/\s+/g,' ').slice(0,14) : ('查询 '+(i+1));
+    el.textContent = label;
+    const x = document.createElement('span'); x.className='tab-x'; x.textContent='×'; x.title='关闭';
+    x.onclick = (ev)=>{ ev.stopPropagation(); closeTab(t.id); };
+    el.appendChild(x);
+    el.onclick = ()=> switchTab(t.id);
+    bar.appendChild(el);
+  });
+  const add = document.createElement('span'); add.className='tab'; add.textContent='+'; add.title='新查询 tab';
+  add.onclick = ()=>{ addTab(); };
+  bar.appendChild(add);
+}
+function persistTabs(){
+  const pack = tabs.map(t=>({id:t.id, sql:t.sql, schema:t.schema, result:snapshotResult(t.result), resultIdx:t.resultIdx}));
+  if (!saveLS({tabs:pack, activeTabId:activeId})) {
+    // 超限：逐级剥离结果
+    let next = pack; for (let i=0;i<next.length;i++){ if(next[i].result){ next = next.map((x,j)=> j===i?{...x,result:null}:x); if(saveLS({tabs:next, activeTabId:activeId})) return; } }
+  }
+}
+function snapshotResult(p){
+  if (!p) return null;
+  if (p.field && p.data) return {field:p.field, data:p.data.slice(0,100), total:p.total??p.data.length, truncated:!!p.truncated};
+  const r=(p.results||[])[0]; if(!r||!r.field||!r.data) return null;
+  return {field:r.field, data:r.data.slice(0,100), total:r.data.length, truncated:r.data.length>100};
+}
+function addTab(){ const t=newTabObj(''); t.schema=schema||''; tabs.push(t); activeId=t.id; setEditor(''); syncActive(); renderTabs(); persistTabs(); }
+function switchTab(id){
+  const t=tabs.find(x=>x.id===id); if(!t) return;
+  // 保存当前编辑
+  const cur = activeTab(); if (cur) cur.sql = $('#sql-editor').value;
+  activeId = id; setEditor(t.sql);
+  if (t.schema && t.schema!==schema){ $('#q-schema').value=t.schema; schema=t.schema; loadTables(curSource && curSource.source_id, t.schema); }
+  syncActive(); renderTabs(); persistTabs();
+}
+function closeTab(id){
+  if (tabs.length<=1){ const t=tabs[0]; t.sql=''; t.result=null; t.resultIdx=0; t.resultSql=''; setEditor(''); syncActive(); renderTabs(); persistTabs(); return; }
+  const idx=tabs.findIndex(t=>t.id===id); tabs=tabs.filter(t=>t.id!==id);
+  if (id===activeId){ const nt=tabs[Math.min(idx,tabs.length-1)]; switchTab(nt.id); }
+  else { renderTabs(); persistTabs(); }
+}
+function syncActive(){
+  const t=activeTab(); if(!t) return;
+  curResults = t.result ? t.result.results : [];
+  curResultIdx = t.resultIdx||0;
+  lastQuerySql = t.resultSql || '';
+  selRows = new Set();
+  if (t.result) renderResults({query_time:t.result.query_time, export:t.result.export, results:curResults});
+  else { $('#resultbox').classList.add('hidden'); updateInsertState(); }
+}
+function setEditor(v){ $('#sql-editor').value = v; const t=activeTab(); if(t) t.sql=v; }
+
+// ---------- 查询 ----------
+$('#btn-run').onclick = ()=>{
+  if (!curSource){ toast('请先在左侧选择数据源','warn'); return; }
+  if (!schema){ toast('请选择库','warn'); return; }
+  const sql=$('#sql-editor').value.trim(); if(!sql){ toast('SQL 不能为空','warn'); return; }
+  runQuery(sql, schema);
+};
+async function runQuery(sql, sch){
+  const t=activeTab(); if(!t) return;
+  const btn=$('#btn-run'); btn.disabled=true; btn.textContent='查询中…'; $('#run-meta').textContent='';
+  try{
+    const j = await api('/api/query', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({source_id:curSource.source_id, schema:sch, sql})});
+    if (j.error){ toast(j.error,'err',6000); if(j.hint) toast(j.hint,'warn',7000); return; }
+    if (j.status){ toast('查询工单已失效，请重新提交工单','warn',6000); await refreshStatus(); return; }
+    t.result = j; t.resultIdx = 0; t.resultSql = sql; t.busy=false;
+    curResults = j.results||[]; curResultIdx=0; lastQuerySql = sql; selRows=new Set();
+    renderResults(j);
+    if (j.auto_limit) toast('裸 SELECT 未写 LIMIT，已自动补 LIMIT 1000','warn',3500);
+    pushHistory({ts:new Date().toLocaleString('zh-CN',{hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}), sql:sql.slice(0,160), full:sql, schema:sch, rows:(j.results||[]).reduce((a,x)=>a+(x.data?.length||0),0), ms:j.query_time, result:snapshotResult(j)});
+    await refreshStatus(); renderHistory();
+  }catch(e){ toast('请求失败: '+e.message,'err'); }
+  finally{ btn.disabled=false; btn.textContent='▶ 执行查询'; persistTabs(); }
+}
+$('#sql-editor').addEventListener('keydown', (e)=>{ if((e.ctrlKey||e.metaKey) && e.key==='Enter'){ e.preventDefault(); $('#btn-run').click(); } });
+
+// ---------- 结果 ----------
+function renderResults(j){
+  $('#resultbox').classList.remove('hidden');
+  const tabsBox=$('#result-tabs'); tabsBox.innerHTML='';
+  if (!curResults.length){ tabsBox.innerHTML='<span class="meta">无结果集</span>'; $('#result-tbl').querySelector('thead').innerHTML=''; $('#result-tbl').querySelector('tbody').innerHTML=''; $('#result-meta').innerHTML=''; updateInsertState(); return; }
+  curResults.forEach((r,i)=>{
+    const el=document.createElement('span'); el.className='rtab'+(i===curResultIdx?' active':''); el.textContent=`结果 ${i+1}（${r.data.length} 行）`;
+    el.onclick=()=>{ curResultIdx=i; const t=activeTab(); if(t) t.resultIdx=i; selRows=new Set(); $$('#result-tabs .rtab').forEach((x,k)=>x.classList.toggle('active',k===i)); renderTable(); };
+    tabsBox.appendChild(el);
+  });
+  renderTable();
+  const total = curResults.reduce((a,r)=>a+r.data.length,0);
+  $('#result-meta').innerHTML = `<span>耗时 ${j.query_time ?? '-'} ms</span><span>结果集 ${curResults.length} 个</span><span>共 ${total} 行</span>` + (j.export?'<span class="badge ok">可导出</span>':'');
+  updateInsertState();
+}
+function renderTable(){
+  const r=curResults[curResultIdx]; if(!r) return;
+  const thead=$('#result-tbl').querySelector('thead'), tbody=$('#result-tbl').querySelector('tbody');
+  thead.innerHTML=''; tbody.innerHTML='';
+  const trh=document.createElement('tr');
+  const thAll=document.createElement('th'); thAll.className='chk-col';
+  const cbAll=document.createElement('input'); cbAll.type='checkbox'; cbAll.title='全选/取消全选';
+  const visibleCount=Math.min(r.data.length, MAX_ROWS);
+  cbAll.checked = selRows.size>0 && selRows.size===visibleCount;
+  cbAll.onchange=()=>{ const all = selRows.size===visibleCount && [...selRows].every(i=>i<visibleCount); selRows = all? new Set(): new Set(Array.from({length:visibleCount},(_,i)=>i)); renderTable(); };
+  thAll.appendChild(cbAll); trh.appendChild(thAll);
+  for (const f of r.field){ const th=document.createElement('th'); th.textContent=f; trh.appendChild(th); }
+  thead.appendChild(trh);
+  r.data.slice(0,MAX_ROWS).forEach((row,ri)=>{
+    const tr=document.createElement('tr'); if(selRows.has(ri)) tr.className='sel';
+    const tdChk=document.createElement('td'); tdChk.className='chk-col';
+    const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=selRows.has(ri); cb.title='勾选此行，复制为 INSERT';
+    cb.onchange=()=>{ if(selRows.has(ri)) selRows.delete(ri); else selRows.add(ri); renderTable(); };
+    tdChk.appendChild(cb); tr.appendChild(tdChk);
+    for (const f of r.field){ const td=document.createElement('td'); const v=row[f]; const ts=tryFormatTs(f,v); td.textContent = v===null||v===undefined?'NULL':(ts||String(v)); td.title=td.textContent; tr.appendChild(td); }
+    tbody.appendChild(tr);
+  });
+  if (r.data.length>MAX_ROWS){ const tr=document.createElement('tr'); const td=document.createElement('td'); td.colSpan=r.field.length+1; td.style.color='var(--muted)'; td.textContent=`仅显示前 ${MAX_ROWS} 行（共 ${r.data.length} 行，导出含全部）`; tr.appendChild(td); tbody.appendChild(tr); }
+}
+$('#result-tbl').addEventListener('click', (e)=>{ const td=e.target.closest('td'); if(!td || td.classList.contains('chk-col')) return; const text=td.textContent; if(navigator.clipboard) navigator.clipboard.writeText(text).then(()=>toast('已复制: '+text.slice(0,60),'ok',1500), ()=>{}); });
+
+// ---------- SQL 字面量 / INSERT ----------
+const TS_NAME_RE=/(time|date|_at$|^at$|^ts$|created|updated|expire|approve)/i;
+const fmtTsName=(n)=>TS_NAME_RE.test(String(n));
+const PROTO_TS_RE=/^Timestamp\(seconds=(\d+)(?:\s*,\s*nanoseconds=(\d+))?\)$/i;
+function tryFormatTs(name, raw){
+  if (raw===null||raw===undefined) return null; const s=String(raw).trim(); const m=s.match(PROTO_TS_RE);
+  if (m){ const ms=Number(m[1])*1000+Math.floor(Number(m[2]||0)/1e6); return new Date(ms).toLocaleString('zh-CN',{hour12:false}); }
+  if (fmtTsName(name) && /^\d{10,13}$/.test(s)){ const n=Number(s); const ms=s.length===13?n:n*1000; const d=new Date(ms); if(d.getFullYear()>1971&&d.getFullYear()<2100) return d.toLocaleString('zh-CN',{hour12:false}); }
+  return null;
+}
+function sqlLiteral(name,v){
+  if (v===null||v===undefined) return 'NULL';
+  if (typeof v==='number') return Number.isFinite(v)?String(v):'NULL';
+  if (typeof v==='boolean') return v?'1':'0';
+  const s=String(v); const m=s.match(PROTO_TS_RE);
+  if (m){ const nano=Number(m[2]||0); const frac=nano?String(Math.floor(nano/1e6)).padStart(3,'0'):''; return `FROM_UNIXTIME(${m[1]}${frac?'.'+frac:''})`; }
+  if (fmtTsName(name) && /^\d{10,13}$/.test(s)) return s;
+  return `'${s.replace(/'/g,"''")}'`;
+}
+function quoteIdent(s){ const t=String(s).replace(/`/g,''); return '`'+t.replace(/\./g,'`.`')+'`'; }
+function buildInsert(table, field, rows){
+  const cols=field.map(quoteIdent);
+  const tuples=rows.map(row=>`(${field.map(f=>sqlLiteral(f,row[f])).join(', ')})`);
+  return `INSERT INTO ${quoteIdent(table)} (${cols.join(', ')})\nVALUES\n${tuples.join(',\n')};`;
+}
+function analyzeSqlTable(sql){
+  if (!sql || !String(sql).trim()) return {table:null, single:false};
+  let s=String(sql);
+  s=s.replace(/--[^\n\r]*/g,' ').replace(/\/\*[\s\S]*?\*\//g,' ').replace(/'(?:[^'\\]|\\.)*'/g,"''").replace(/"(?:[^"\\]|\\.)*"/g,'""');
+  const m=s.match(/\bfrom\b([\s\S]*?)(?:\bwhere\b|\bgroup\b|\border\b|\bhaving\b|\blimit\b|\bunion\b|\bfor\b|$)/i);
+  if(!m) return {table:null, single:false};
+  const from=m[1].trim(); if(!from) return {table:null, single:false};
+  if (/\bjoin\b/i.test(from)||/,/.test(from)||/\(/.test(from)) return {table:null, single:false};
+  const tbl=from.split(/\s+/)[0].replace(/[`"']/g,'').replace(/;$/,'');
+  if(!tbl||/^dual$/i.test(tbl)) return {table:null, single:false};
+  return {table:tbl, single:true};
+}
+function currentResult(){ return curResults[curResultIdx]||null; }
+function updateInsertState(){
+  const info=analyzeSqlTable(lastQuerySql); const btn=$('#btn-insert'); if(!btn) return;
+  const r=curResults[curResultIdx]; const hasRows=!!(r&&r.data&&r.data.length); const ok=info.single&&hasRows;
+  btn.disabled=!ok;
+  btn.title = ok ? `复制为 INSERT（目标表 ${info.table}）` : (info.single?'当前无结果':'仅单表查询（SELECT ... FROM 单表）可复制为 INSERT');
+}
+async function copyInsert(){
+  const r=currentResult(); if(!r||!r.data.length){ toast('当前无结果可复制','warn'); return; }
+  const info=analyzeSqlTable(lastQuerySql); if(!info.single){ toast('仅单表查询（SELECT ... FROM 单表）可复制为 INSERT','warn'); return; }
+  const table=(info.table||'').trim(); if(!table){ toast('未能识别目标表','warn'); return; }
+  const visible=r.data.slice(0,MAX_ROWS);
+  const rows = selRows.size ? [...selRows].sort((a,b)=>a-b).map(i=>visible[i]).filter(Boolean) : visible;
+  if(!rows.length){ toast('无可复制的行','warn'); return; }
+  try{ await navigator.clipboard.writeText(buildInsert(table,r.field,rows)); toast(`INSERT 已复制（${rows.length} 行 → ${table}）`,'ok'); }catch{ toast('剪贴板不可用','err'); }
+}
+function csvCell(v){ if(v===null||v===undefined) return ''; const s=String(v); return /[",\r\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }
+function exportRows(){ const r=currentResult(); if(!r||!r.data.length) return null; return r; }
+function exportCell(name, raw){ const ts=tryFormatTs(name, raw); return ts!==null?ts:(raw===null||raw===undefined?'':raw); }
+function localStamp(){ const d=new Date(), p=(n)=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`; }
+$('#btn-csv').onclick = ()=>{
+  const r=exportRows(); if(!r){ toast('当前无结果可导出','warn'); return; }
+  const lines=[r.field.map(csvCell).join(',')];
+  for(const row of r.data) lines.push(r.field.map(f=>csvCell(exportCell(f,row[f]))).join(','));
+  const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`yearning_${localStamp()}.csv`; a.click(); URL.revokeObjectURL(a.href);
+};
+$('#btn-xlsx').onclick = async ()=>{
+  const r=exportRows(); if(!r){ toast('当前无结果可导出','warn'); return; }
+  const data=r.data.map(row=>{ const o={}; for(const f of r.field) o[f]=exportCell(f,row[f]); return o; });
+  try{
+    const res=await fetch('/api/xlsx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({field:r.field,data})});
+    if(!res.ok || (res.headers.get('content-type')||'').includes('json')){ const j=await res.json().catch(()=>({})); toast(j.error||'xlsx 导出失败','err',6000); return; }
+    const blob=await res.blob(); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`yearning_${localStamp()}.xlsx`; a.click(); URL.revokeObjectURL(a.href); toast('xlsx 已导出','ok',3000);
+  }catch(e){ toast('xlsx 导出失败: '+e.message,'err'); }
+};
+$('#btn-md').onclick = async ()=>{
+  const r=exportRows(); if(!r){ toast('当前无结果可复制','warn'); return; }
+  const cell=(v)=>{ const s=v===null||v===undefined?'':String(v); return s.replace(/\|/g,'\\|').replace(/\r?\n/g,'<br>'); };
+  const parts=[`| ${r.field.map(cell).join(' | ')} |`,`| ${r.field.map(()=>'---').join(' | ')} |`];
+  for(const row of r.data) parts.push(`| ${r.field.map(f=>cell(row[f])).join(' | ')} |`);
+  try{ await navigator.clipboard.writeText(parts.join('\n')); toast(`Markdown 表格已复制（${r.data.length} 行）`,'ok',3000); }catch{ toast('剪贴板不可用','err'); }
+};
+$('#btn-insert').onclick = copyInsert;
+
+// ---------- 模板库 ----------
+function loadTemplates(){ const t=loadLS().templates; return Array.isArray(t)?t:[]; }
+function renderTemplates(){
+  const box=$('#tpl-list'); const list=loadTemplates(); box.innerHTML='';
+  if(!list.length){ box.innerHTML='<span class="meta">（无模板）</span>'; return; }
+  list.forEach(tpl=>{ const el=document.createElement('div'); el.className='tpl-item'; el.title=tpl.sql;
+    el.innerHTML=`<span class="tn">${esc(tpl.name)}</span>`;
+    const d=document.createElement('span'); d.className='del'; d.textContent='×'; d.title='删除';
+    d.onclick=(e)=>{ e.stopPropagation(); saveLS({templates:loadTemplates().filter(x=>x.id!==tpl.id)}); renderTemplates(); };
+    el.appendChild(d);
+    el.onclick=()=>{ setEditor(tpl.sql); toast('已插入模板: '+tpl.name,'ok',2000); };
+    box.appendChild(el);
+  });
+}
+$('#btn-save-tpl').onclick = ()=>{
+  const sql=$('#sql-editor').value.trim(); if(!sql){ toast('当前无 SQL','warn'); return; }
+  const name=$('#tpl-name').value.trim(); if(!name){ toast('请填模板名','warn'); return; }
+  const list=loadTemplates(); list.push({id:'tp'+Date.now(), name, sql}); saveLS({templates:list}); $('#tpl-name').value=''; renderTemplates(); toast('模板已保存','ok',2000);
+};
+
+// ---------- 历史 ----------
+let history = (loadLS().history||[]).slice(0,50);
+function pushHistory(entry){
+  history=[entry, ...history].slice(0,50);
+  let next=history; let ok=saveLS({history:next});
+  if(!ok){ for(let i=next.length-1;i>=0;i--){ if(next[i].result){ next=next.map((x,j)=>j===i?{...x,result:null}:x); if(saveLS({history:next})) { history=next; return; } } } }
+}
+function renderHistory(){
+  const box=$('#history-list'); box.innerHTML='';
+  if(!history.length){ box.innerHTML='<div class="meta" style="font-size:12px">暂无</div>'; return; }
+  history.forEach((h)=>{
+    const el=document.createElement('div'); el.className='hitem'; el.title=h.full||h.sql;
+    el.innerHTML=`<span class="ts">${esc(h.ts)}</span><span class="sql">${esc(h.sql)}</span><span class="ms">${h.rows}行/${h.ms}ms</span>`;
+    if (h.result){ const b=document.createElement('span'); b.className='hres'; b.textContent='结果'; b.title='在结果面板查看保存的结果';
+      b.onclick=(e)=>{ e.stopPropagation(); const t=activeTab(); t.result={results:[{field:h.result.field, data:h.result.data}], query_time:h.ms}; t.resultIdx=0; t.resultSql=''; syncActive(); if(h.result.truncated) toast(`结果仅保存了前 ${h.result.data.length} 行（共 ${h.result.total} 行）`,'warn',4000); };
+      el.appendChild(b);
+    }
+    el.onclick=()=>{ setEditor(h.full||h.sql); if(h.schema && [...$('#q-schema').options].some(o=>o.value===h.schema)){ $('#q-schema').value=h.schema; schema=h.schema; } };
+    box.appendChild(el);
+  });
+}
+
+// ---------- DDL/DML 工单区 ----------
+function setOrderOpen(v){ orderOpen=v; $('#order-body').classList.toggle('hidden', !v); $('#btn-refresh-orders').classList.toggle('hidden', !v); $('#order-toggle').textContent = (v?'▾':'▸')+' SQL 工单（DDL/DML 变更）'; $('#order-hint').textContent = v?'独立数据源/库，与查询区互不影响':(orders?`${orders.length} 个工单在案`:'点击展开'); saveLS({orderOpen:v}); }
+$('#order-head').onclick = ()=>{ setOrderOpen(!orderOpen); if(orderOpen){ if(!$('#order-src').options.length || $('#order-src').options.length<=1) loadChangeSources(); if(!orders) refreshOrders(); } };
+$('#btn-refresh-orders').onclick = (e)=>{ e.stopPropagation(); refreshOrders(); };
+async function loadChangeSources(){
+  const sel=$('#order-src'); sel.innerHTML='<option value="">加载中…</option>';
+  const j=await api('/api/change_sources'); sel.innerHTML='<option value="">选择变更数据源…</option>';
+  const list=j.data||[]; for(const s of list){ const o=document.createElement('option'); o.value=s.source_id; o.textContent=s.source; sel.appendChild(o); }
+}
+$('#order-src').onchange = async (e)=>{
+  const sid=e.target.value; const list=(await api('/api/change_sources')).data||[]; orderSrc=list.find(s=>s.source_id===sid)||null;
+  $('#order-schema').innerHTML='<option value="">加载中…</option>';
+  if(!sid){ $('#order-schema').innerHTML='<option value="">选择库…</option>'; return; }
+  const j=await api('/api/schemas?source_id='+encodeURIComponent(sid)); const dbs=j.data||[];
+  $('#order-schema').innerHTML='<option value="">选择库…</option>'; for(const d of dbs){ const o=document.createElement('option'); o.value=o.textContent=d; $('#order-schema').appendChild(o); }
+};
+$('#order-schema').onchange=(e)=>{ orderSchema=e.target.value; auditResult=null; renderAudit(); };
+$('#order-kind').onchange=(e)=>{ orderKind=parseInt(e.target.value,10); auditResult=null; renderAudit(); };
+$('#order-sql').addEventListener('input', ()=>{ auditResult=null; renderAudit(); });
+function renderAudit(){
+  const box=$('#order-audit'); box.innerHTML=''; const btn=$('#btn-post');
+  if(!auditResult){ btn.disabled=true; $('#test-meta').textContent=''; return; }
+  if(auditResult.unavailable){ $('#test-meta').textContent='预检不可用'; btn.disabled=false; box.innerHTML=`<div class="audit-item l1">预检接口不可用：${esc(auditResult.detail||'')}（可直接提交，由审批端预检）</div>`; return; }
+  const items=auditResult.items||[]; const hasErr=items.some(x=>x.level===2);
+  $('#test-meta').textContent = items.length? `预检 ${items.length} 条`:'预检通过';
+  btn.disabled = hasErr;
+  items.forEach(it=>{ const d=document.createElement('div'); d.className='audit-item l'+(it.level===2?2:it.level===1?1:0); d.textContent=`[${it.level===2?'错误':it.level===1?'警告':'通过'}] ${it.msg||it.message||''}`; box.appendChild(d); });
+  if(!items.length){ const d=document.createElement('div'); d.className='audit-item l0'; d.textContent='预检通过，可提交'; box.appendChild(d); }
+}
+$('#btn-test').onclick = async ()=>{
+  if(!$('#order-src').value || !$('#order-schema').value || !$('#order-sql').value.trim()){ toast('需选数据源/库并填 SQL','warn'); return; }
+  const btn=$('#btn-test'); btn.disabled=true; $('#test-meta').textContent='预检中…';
+  try{
+    const j=await api('/api/sql_test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source_id:$('#order-src').value, data_base:$('#order-schema').value, sql:$('#order-sql').value, kind:orderKind})});
+    if(j.error){ auditResult={unavailable:true, detail:j.error, items:[]}; }
+    else { auditResult={unavailable:false, items:j.data||[], ts:Date.now()}; }
+    renderAudit();
+  }catch(e){ auditResult={unavailable:true, detail:String(e.message||e), items:[]}; renderAudit(); }
+  finally{ btn.disabled=false; }
+};
+$('#btn-post').onclick = async ()=>{
+  if(!$('#order-src').value || !$('#order-schema').value || !$('#order-sql').value.trim()){ toast('需选数据源/库并填 SQL','warn'); return; }
+  if(!auditResult || (!auditResult.unavailable && (auditResult.items||[]).some(x=>x.level===2))){ toast('请先预检并通过','warn'); return; }
+  const btn=$('#btn-post'); btn.disabled=true;
+  try{
+    const j=await api('/api/sql_post',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source_id:$('#order-src').value, data_base:$('#order-schema').value, table:'', sql:$('#order-sql').value, type:orderKind, text:$('#order-text').value, backup:$('#order-backup').checked, delay:'none'})});
+    if(j.error){ toast(j.error,'err',6000); return; }
+    toast(j.message||'工单已提交','ok',5000); $('#order-sql').value=''; $('#order-text').value=''; auditResult=null; renderAudit(); refreshOrders();
+  }catch(e){ toast('提交失败: '+e.message,'err'); }
+  finally{ btn.disabled=false; }
+};
+const ORDER_STATUS={1:'已执行',2:'待审核',3:'已驳回',4:'审核通过',5:'已完成',6:'已撤销'};
+async function refreshOrders(){
+  $('#order-hint').textContent='加载中…';
+  const j=await api('/api/sql_orders?page=1&page_size=20'); orders=(j.data||j.payload?.data||[]);
+  renderOrders();
+}
+function renderOrders(){
+  const box=$('#order-list'); box.innerHTML='';
+  if(orderOpen) $('#order-hint').textContent = orders?`${orders.length} 个工单在案`:'点击展开';
+  if(!orders || !orders.length){ box.innerHTML='<span class="meta">（暂无工单）</span>'; return; }
+  for(const o of orders){
+    const el=document.createElement('div'); el.className='oitem';
+    el.title = `${o.data_base??''}${o.table?'.'+o.table:''}\n${o.work_id||''}`;
+    const st=o.status; const stTxt=ORDER_STATUS[st]??st;
+    const badgeCls = st===3?'err':(st===2?'warn':'ok');
+    const when = String(o.date||'').slice(5,16);
+    const desc = `${o.type===1?'DML':'DDL'} · ${o.data_base??''}${o.table?'.'+o.table:''} · ${o.text??''}`;
+    el.innerHTML = `<span class="meta" style="min-width:78px;flex:none">${esc(when)}</span>`+
+      `<span class="o-sql">${esc(desc)}</span>`+
+      `<span class="badge ${badgeCls}" style="flex:none">${esc(stTxt)}</span>`;
+    if (st===2){ const b=document.createElement('button'); b.textContent='撤单'; b.style.cssText='padding:2px 8px;font-size:11px;flex:none';
+      b.onclick=async()=>{ const r=await api('/api/sql_undo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({work_id:o.work_id})}); if(r.error) toast(r.error,'err'); else { toast(r.message||'已撤销','ok'); refreshOrders(); } };
+      el.appendChild(b); }
+    box.appendChild(el);
+  }
+}
+
+// ---------- 工单（查询工单：提交/轮询/结束） ----------
+let pollTimer=null;
+$('#btn-apply').onclick = async ()=>{
+  if(!curSource){ toast('请先在左侧选择数据源','warn'); return; }
+  const btn=$('#btn-apply'); btn.disabled=true;
+  try{ const j=await api('/api/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source_id:curSource.source_id, text:$('#ap-text').value, export:$('#ap-export').checked})});
+    if(j.error){ toast(j.error,'err'); return; } toast(j.message||'工单已提交','ok'); await refreshStatus(); startPoll();
+  } finally{ btn.disabled=false; }
+};
+$('#btn-end').onclick = async ()=>{ const j=await api('/api/end',{method:'POST'}); if(j.error){ toast(j.error,'err'); return; } toast(j.message||'工单已结束','ok'); await refreshStatus(); };
+$('#btn-poll').onclick = ()=>{ if(pollTimer){ stopPoll(); return; } startPoll(); };
+function startPoll(){ $('#btn-poll').textContent='停止轮询'; $('#st-polling').classList.remove('hidden'); pollTimer=setInterval(async()=>{ try{ const j=await api('/api/status'); if(j.error) return; if(j.query_valid===false){ stopPoll(); toast('工单已批准，可以查询了！','ok'); renderOrderState(false,(j.audit||{}).status); refreshSources(); } else renderOrderState(j.query_valid,(j.audit||{}).status); }catch{} }, 5000); }
+function stopPoll(){ if(pollTimer){ clearInterval(pollTimer); pollTimer=null; } $('#btn-poll').textContent='轮询等待批准'; $('#st-polling').classList.add('hidden'); }
+
+// ---------- 启动：恢复 tabs ----------
+(function restoreTabs(){
+  const saved = loadLS().tabs;
+  if (Array.isArray(saved) && saved.length){
+    tabs = saved.map(x=>({id:x.id, sql:x.sql||'', schema:x.schema||'', result: x.result?.field ? {results:[{field:x.result.field, data:x.result.data}], query_time:x.ms} : (x.result||null), resultIdx:x.resultIdx||0, busy:false, resultSql:''}));
+    activeId = tabs.some(t=>t.id===loadLS().activeTabId) ? loadLS().activeTabId : tabs[0].id;
+  } else { const t=newTabObj(''); tabs=[t]; activeId=t.id; }
+  const t=activeTab(); setEditor(t.sql||'');
+  renderTabs(); renderTemplates();
+  if (t.result) { curResults=t.result.results; curResultIdx=t.resultIdx||0; renderResults({query_time:t.result.query_time}); }
+})();
+setOrderOpen(orderOpen);
+renderHistory();
+
+tryAutoLogin();
+</script>
+</body>
+</html>
