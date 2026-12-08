@@ -55,5 +55,6 @@ token 存在 `~/.yearning-cli.json`，与 yearning-cli / webapp 共享；JWT 8 �
 客户端源码在 `src/`，SQL 编辑器使用 CodeMirror 6。**改完 `src/` 后必须**
 `cd plugin && npm run build`，由 esbuild 把依赖内联并重新生成 `lib/client.js`
 （产物是单文件，运行时不依赖构建期 devDependencies）。构建后在 DSH 里刷新
-界面（F5）即可看到更新；不要手改 `lib/client.js`。
+界面即可看到更新；注意 F5 只刷新页面、**不会**重新加载插件 bundle——插件代码只在
+DSH 启动时读取，改动需**重启 DSH** 后生效；不要手改 `lib/client.js`。
 
