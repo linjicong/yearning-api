@@ -67,17 +67,20 @@ python webapp.py            # 打开 http://127.0.0.1:7860
 python webapp.py --port 8080 --default-host https://yearning.example.com
 ```
 
-功能（与手工流程一一对应）：
+功能（对齐 DSH 插件面板）：
 
 - **登录**：用户名 / 密码 / LDAP 勾选，实例地址默认 `https://yearning.example.com`；token 与 CLI 共享，8h 内免登录
-- **数据源列表**：左侧卡片展示有权限的查询数据源
-- **提交查询工单**：选数据源 → 填说明 → 提交；支持"轮询等待批准"（5s 自动检测审核通过并提醒）
-- **执行查询**：选库 → 写 SQL（Ctrl+Enter 执行）→ 结果表格（多结果集 tab、500 行内直接渲染、点击单元格复制）
-- **导出 CSV**：Excel 可直接打开（带 BOM）
-- **查询历史**：会话内记录，点击回填 SQL
+- **数据源列表**：左侧卡片展示有权限的查询数据源；已批准工单只剩单源时自动选中
+- **多查询 tab**：新建/切换/关闭，每个 tab 独立 SQL/库/结果，localStorage 持久化（含结果快照）
+- **执行查询**：选库 → 写 SQL（Ctrl+Enter 执行）→ 结果表格（多结果集 tab、500 行内渲染、点击单元格复制、勾选行复制为 INSERT）
+- **库表元数据**：schema 按数据源记忆；选库后表名下拉可点选插入 SQL
+- **导出**：CSV（带 BOM）/ Excel（xlsx）/ 复制 Markdown
+- **SQL 模板库**：存为模板 / 点用 / 删除（localStorage）
+- **DDL/DML 工单区**：独立数据源/库、DML/DDL 切换、预检门禁（有错误级禁止提交）、提交进审核流、我的工单列表 + 撤单
+- **查询历史**：带结果快照，点击回填 SQL / 回看结果
 - **状态徽章**：查询审核开关 / 当前工单状态（待审核/已批准/无）
 
-技术：Flask + 单文件内联前端（零外链，内网可用），复用 `yearning_api` 全部协议实现。
+技术：Flask（`webapp.py`）+ 自包含前端 `static/index.html`（零外链，内网可用），复用 `yearning_api` 全部协议实现。
 
 ## DeepSeek Harness（DSH）插件：dsh-plugin-yearning
 
@@ -158,7 +161,8 @@ yearning_api/
   client.py    # REST 客户端（登录/数据源/工单/schema）
   ws.py        # WebSocket + msgpack 查询执行与列表
   cli.py       # 命令行入口
-webapp.py         # Web 界面（Flask + 内联单页，python webapp.py 启动）
+webapp.py         # Web 界面后端（Flask，python webapp.py 启动）
+static/index.html # Web 界面前端（自包含零外链：多 tab/模板/DDL-DML 工单区等）
 plugin/           # DSH 插件 bundle（agent 工具 + 侧边栏工作台面板）
   lib/index.js    # Host 半边：4 个 yearning_* 工具 + /api/yearning 路由
   lib/client.js   # Client 半边：React 查询工作台
