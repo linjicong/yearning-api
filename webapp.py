@@ -364,6 +364,8 @@ th.chk-col input,td.chk-col input{width:15px; height:15px; margin:0; cursor:poin
 tr.sel td{background:rgba(59,130,246,.13)}
 tr.sel td.chk-col{box-shadow:inset 3px 0 0 var(--accent)}
 #result-meta{color:var(--muted); font-size:12px; margin-top:8px; display:flex; gap:14px; flex-wrap:wrap}
+.ins-target{color:var(--muted); font-size:12px; font-family:var(--mono); max-width:280px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 /* 历史 */
 #historybox{background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px 12px}
 #historybox h4{font-size:12px; color:var(--muted); margin-bottom:6px}
@@ -466,8 +468,7 @@ tr.sel td.chk-col{box-shadow:inset 3px 0 0 var(--accent)}
       <div class="tbl-wrap"><table id="result-tbl"><thead></thead><tbody></tbody></table></div>
       <div id="result-meta"></div>
       <div class="row" style="margin-top:8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap">
-        <input id="ins-table" placeholder="表名" style="width:132px"
-          title="INSERT 的目标表名（支持 db.table）">
+        <span id="ins-table-label" class="ins-target"></span>
         <button id="btn-insert">复制 INSERT</button>
         <button id="btn-csv">导出 CSV</button>
       </div>
@@ -858,18 +859,7 @@ $("#result-tbl").addEventListener("click", (e) => {
 // ---------- CSV 导出 ----------
 
 // 复制为 INSERT：记住上次填的目标表名（localStorage）
-const LS_KEY = "yearning-webapp:ui";
-const lsGetAll = () => { try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch { return {}; } };
-const lsSet = (patch) => { try { localStorage.setItem(LS_KEY, JSON.stringify({ ...lsGetAll(), ...patch })); } catch {} };
-
-// 复制为 INSERT 的表名输入：恢复上次填写 + 记住本次
-let insertTable = lsGetAll().insertTable || "";
-const insInput = $("#ins-table");
-insInput.value = insertTable;
-insInput.addEventListener("input", (e) => {
-  insertTable = e.target.value;
-  lsSet({ insertTable });
-});
+// 复制为 INSERT：目标表由 SQL 自动识别、只读展示，无需手输
 $("#btn-insert").onclick = copyInsert;
 
 $("#btn-csv").onclick = () => {
@@ -975,24 +965,16 @@ function analyzeSqlTable(sql){
   return { table: tbl, single: true };
 }
 
-// 根据当前结果的 SQL 自动填表名、按「单表/非单表」启用或禁用复制 INSERT
+// 根据当前结果的 SQL 自动识别目标表（只读展示）、按「单表/非单表」启用或禁用复制 INSERT
 function updateInsertState(){
   const info = analyzeSqlTable(lastQuerySql);
-  const ins = $("#ins-table"), btn = $("#btn-insert");
-  if (!ins || !btn) return;
+  const label = $("#ins-table-label"), btn = $("#btn-insert");
+  if (!label || !btn) return;
   const r = curResults[curResultIdx];
   const hasRows = !!(r && r.data && r.data.length);
   const ok = info.single && hasRows;
-  if (info.single){
-    insertTable = info.table;
-    ins.value = info.table;
-  } else {
-    insertTable = "";
-    ins.value = "";
-  }
-  ins.disabled = !ok;
-  ins.placeholder = info.single ? "表名（自动识别）"
-    : (lastQuerySql ? "非单表查询，不支持" : "表名");
+  label.textContent = info.single ? `→ ${info.table}` : "";
+  label.title = info.single ? `INSERT 目标表：${info.table}（自动从 SQL 识别）` : "";
   btn.disabled = !ok;
   btn.title = ok ? `复制为 INSERT（目标表 ${info.table}）`
     : (info.single ? "当前无结果" : "仅单表查询（SELECT ... FROM 单表）可复制为 INSERT");
@@ -1018,8 +1000,8 @@ async function copyInsert(){
   if (!r || !r.data.length){ toast("当前无结果可复制", "warn"); return; }
   const info = analyzeSqlTable(lastQuerySql);
   if (!info.single){ toast("仅单表查询（SELECT ... FROM 单表）可复制为 INSERT", "warn"); return; }
-  // 表名：自动识别的优先，允许输入框覆盖
-  const table = (insertTable || info.table || "").trim();
+  // 目标表完全由 SQL 自动识别
+  const table = (info.table || "").trim();
   if (!table){ toast("未能识别目标表", "warn"); return; }
   const visible = r.data.slice(0, MAX_ROWS);
   // 有勾选 → 用勾选行（按行号升序）；没勾选 → 复制全部可见行
