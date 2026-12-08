@@ -364,8 +364,6 @@ th.chk-col input,td.chk-col input{width:15px; height:15px; margin:0; cursor:poin
 tr.sel td{background:rgba(59,130,246,.13)}
 tr.sel td.chk-col{box-shadow:inset 3px 0 0 var(--accent)}
 #result-meta{color:var(--muted); font-size:12px; margin-top:8px; display:flex; gap:14px; flex-wrap:wrap}
-.ins-target{color:var(--muted); font-size:12px; font-family:var(--mono); max-width:280px;
-  overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 /* 历史 */
 #historybox{background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px 12px}
 #historybox h4{font-size:12px; color:var(--muted); margin-bottom:6px}
@@ -468,7 +466,6 @@ tr.sel td.chk-col{box-shadow:inset 3px 0 0 var(--accent)}
       <div class="tbl-wrap"><table id="result-tbl"><thead></thead><tbody></tbody></table></div>
       <div id="result-meta"></div>
       <div class="row" style="margin-top:8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap">
-        <span id="ins-table-label" class="ins-target"></span>
         <button id="btn-insert">复制 INSERT</button>
         <button id="btn-csv">导出 CSV</button>
       </div>
@@ -965,16 +962,14 @@ function analyzeSqlTable(sql){
   return { table: tbl, single: true };
 }
 
-// 根据当前结果的 SQL 自动识别目标表（只读展示）、按「单表/非单表」启用或禁用复制 INSERT
+// 根据当前结果的 SQL 判断是否单表，启用或禁用复制 INSERT（目标表自动识别、不展示）
 function updateInsertState(){
   const info = analyzeSqlTable(lastQuerySql);
-  const label = $("#ins-table-label"), btn = $("#btn-insert");
-  if (!label || !btn) return;
+  const btn = $("#btn-insert");
+  if (!btn) return;
   const r = curResults[curResultIdx];
   const hasRows = !!(r && r.data && r.data.length);
   const ok = info.single && hasRows;
-  label.textContent = info.single ? `→ ${info.table}` : "";
-  label.title = info.single ? `INSERT 目标表：${info.table}（自动从 SQL 识别）` : "";
   btn.disabled = !ok;
   btn.title = ok ? `复制为 INSERT（目标表 ${info.table}）`
     : (info.single ? "当前无结果" : "仅单表查询（SELECT ... FROM 单表）可复制为 INSERT");
