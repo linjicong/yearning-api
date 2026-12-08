@@ -406,9 +406,8 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
       const [templates, setTemplates] = useState(loadTemplates);  // SQL 模板库
       const [tplName, setTplName] = useState('');              // 存模板的名称输入
       const [toast, setToast] = useState(null);
-      // ---- 复制为 INSERT：勾选的结果行（当前结果集的行号集合）+ 目标表名 ----
+      // ---- 复制为 INSERT：勾选的结果行（当前结果集的行号集合） ----
       const [selRows, setSelRows] = useState(() => new Set());
-      const [insertTable, setInsertTable] = useState(() => loadUiState().insertTable || '');
       const pollRef = useRef(null);
       const toastTimer = useRef(null);
       const tabsSaveTimer = useRef(null);
@@ -667,13 +666,6 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
 
       // 切换 tab / 结果集 / 重新查询时清空勾选，避免把旧结果集的行号带到新结果集
       useEffect(() => { setSelRows(new Set()); }, [activeTab.id, activeTab.resultIdx, activeTab.result]);
-      // 目标表名记住，下次打开面板还在
-      useEffect(() => { saveUiState({ insertTable }); }, [insertTable]);
-      // 复制 INSERT：从当前结果对应的 SQL 自动识别目标表（仅单表查询才有，多表清空）
-      useEffect(() => {
-        const info = analyzeSqlTable(activeTab.resultSql || '');
-        setInsertTable(info.single ? info.table : '');
-      }, [activeTab.id, activeTab.resultSql]);
 
       const stopPoll = () => {
         if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
@@ -847,7 +839,7 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
         if (!r || !r.data?.length) { notify('当前无结果可复制', 'warn'); return; }
         const info = analyzeSqlTable(activeTab?.resultSql || '');
         if (!info.single) { notify('仅单表查询（SELECT ... FROM 单表）可复制为 INSERT', 'warn'); return; }
-        const table = (insertTable || info.table || '').trim();
+        const table = (info.table || '').trim();
         if (!table) { notify('未能识别目标表', 'warn'); return; }
         const visible = (r.data ?? []).slice(0, MAX_TBL_ROWS);
         // 有勾选 → 用勾选行（按行号升序）；没勾选 → 复制全部可见行
@@ -1069,18 +1061,11 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
                       }, `仅显示前 ${MAX_TBL_ROWS} 行（共 ${cur.data.length} 行，导出含全部）`)) : null)),
                 h2('div', { className: `${CSS_NS}row` },
                   h2('span', { className: `${CSS_NS}muted` }, `耗时 ${qres?.query_time ?? '-'} ms`),
-                  h2('input', {
-                    className: `${CSS_NS}input`, style: { width: '120px', padding: '4px 8px', fontSize: '12px' },
-                    placeholder: insertInfo.single ? '表名（自动识别）' : '非单表，不支持',
-                    value: insertTable, disabled: !insertInfo.single,
-                    onChange: (e) => setInsertTable(e.target.value),
-                    title: insertInfo.single ? `目标表：${insertInfo.table}（自动从 SQL 识别，可改）`
-                      : '仅单表查询（SELECT ... FROM 单表）可复制为 INSERT',
-                  }),
                   h2('button', {
                     className: `${CSS_NS}btn`, onClick: copyInsert, disabled: !canInsert,
                     title: !insertInfo.single ? '仅单表查询可复制为 INSERT'
-                      : (!canInsert ? '当前无结果' : (selRows.size ? `复制勾选的 ${selRows.size} 行为 INSERT` : '复制全部行为 INSERT')),
+                      : (!canInsert ? '当前无结果'
+                        : `复制为 INSERT（目标表 ${insertInfo.table}）${selRows.size ? '：勾选 ' + selRows.size + ' 行' : ''}`),
                   }, '复制 INSERT'),
                   h2('button', { className: `${CSS_NS}btn`, onClick: exportCsv }, 'CSV'),
                   h2('button', { className: `${CSS_NS}btn`, onClick: exportXlsx }, 'Excel'),

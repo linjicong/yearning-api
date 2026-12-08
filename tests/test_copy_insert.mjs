@@ -121,7 +121,7 @@ check('已分段反引号输入 → 归一化', quoteIdent('`db`.`users`') === '
 const copyInsertBody = src.slice(src.indexOf('const copyInsert'), src.indexOf('const exportXlsx'));
 check('copyInsert 调用 buildInsert', /buildInsert\(/.test(copyInsertBody));
 check('copyInsert 用勾选行', /selRows/.test(copyInsertBody));
-check('copyInsert 校验表名', /insertTable/.test(copyInsertBody));
+check('copyInsert 校验表名', /info\.table/.test(copyInsertBody));
 check('copyInsert 写剪贴板', /clipboard\.writeText/.test(copyInsertBody));
 {
   // 渲染必须出现「复制 INSERT」按钮与表名输入框
@@ -132,7 +132,8 @@ check('copyInsert 写剪贴板', /clipboard\.writeText/.test(copyInsertBody));
   }
   const fromRender = src.slice(renderStart, renderEnd);
   check('结果区有「复制 INSERT」按钮', /复制 INSERT/.test(fromRender));
-  check('结果区有表名输入框', /'表名（自动识别）'/.test(fromRender));
+  check('结果区不再有表名输入框', !/'表名（自动识别）'/.test(fromRender) && !/placeholder: '表名/.test(fromRender));
+  check('复制 INSERT 按钮 title 含目标表', /目标表 \$\{insertInfo\.table\}/.test(fromRender));
   check('表格有全选复选框', /全选\/取消全选/.test(fromRender));
   check('表格有行勾选复选框', /勾选此行，复制为 INSERT/.test(fromRender));
 }
