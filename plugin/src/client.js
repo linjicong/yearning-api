@@ -45,7 +45,7 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
 .${CSS_NS}box{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;flex-direction:column;gap:8px;padding:10px 12px;display:flex}
 .${CSS_NS}row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .${CSS_NS}input,.${CSS_NS}textarea,.${CSS_NS}select{box-sizing:border-box;color:var(--dsw-alias-label-primary);background:var(--dsw-specific-input-major);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;outline:none;padding:6px 10px;font-size:13px;font-family:inherit;width:100%}
-.${CSS_NS}textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-height:96px;resize:vertical}
+.${CSS_NS}textarea{font-family:var(--ds-font-family-code,Consolas,'Cascadia Code','PingFang SC','Microsoft YaHei',monospace);min-height:96px;resize:vertical}
 .${CSS_NS}input:focus,.${CSS_NS}textarea:focus,.${CSS_NS}select:focus{border-color:var(--dsw-alias-state-business-primary)}
 .${CSS_NS}btn{color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l2);background:none;border-radius:8px;cursor:pointer;padding:5px 12px;font-size:12px}
 .${CSS_NS}btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
@@ -54,9 +54,9 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
 .${CSS_NS}btnPrimary:hover:not(:disabled){background:var(--dsw-alias-button-info-hover)}
 .${CSS_NS}btnPrimary:disabled{opacity:.5;cursor:default}
 .${CSS_NS}tblWrap{border:1px solid var(--dsw-alias-border-l1);border-radius:8px;flex:1;min-height:0;max-height:288px;overflow:auto}
-.${CSS_NS}tbl{border-collapse:collapse;width:100%;min-width:max-content;table-layout:auto !important;font-size:12px;font-family:Consolas,'Cascadia Code','SF Mono',Menlo,monospace !important}
-.${CSS_NS}tbl th{position:sticky;top:0;z-index:1;text-align:left;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);border-bottom:1px solid var(--dsw-alias-border-l1);border-right:1px solid var(--dsw-alias-separator-primary);white-space:nowrap;padding:6px 10px !important;font-weight:600;font-family:Consolas,'Cascadia Code','SF Mono',Menlo,monospace !important}
-.${CSS_NS}tbl td{border-bottom:1px solid var(--dsw-alias-separator-primary);border-right:1px solid var(--dsw-alias-separator-primary);padding:5px 10px !important;white-space:nowrap;max-width:380px;overflow:hidden;text-overflow:ellipsis;cursor:copy;font-family:Consolas,'Cascadia Code','SF Mono',Menlo,monospace !important}
+.${CSS_NS}tbl{border-collapse:collapse;width:100%;min-width:max-content;table-layout:auto !important;font-size:12px;font-family:var(--ds-font-family-code,Consolas,'Cascadia Code','PingFang SC','Microsoft YaHei',monospace) !important}
+.${CSS_NS}tbl th{position:sticky;top:0;z-index:1;text-align:left;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);border-bottom:1px solid var(--dsw-alias-border-l1);border-right:1px solid var(--dsw-alias-separator-primary);white-space:nowrap;padding:6px 10px !important;font-weight:600;font-family:var(--ds-font-family-code,Consolas,'Cascadia Code','PingFang SC','Microsoft YaHei',monospace) !important}
+.${CSS_NS}tbl td{border-bottom:1px solid var(--dsw-alias-separator-primary);border-right:1px solid var(--dsw-alias-separator-primary);padding:5px 10px !important;white-space:nowrap;max-width:380px;overflow:hidden;text-overflow:ellipsis;cursor:copy;font-family:var(--ds-font-family-code,Consolas,'Cascadia Code','PingFang SC','Microsoft YaHei',monospace) !important}
 .${CSS_NS}tbl tr:hover td{background:var(--dsw-alias-interactive-bg-hover)}
 .${CSS_NS}tbl tr[data-sel] td{background:rgba(59,130,246,.13)}
 .${CSS_NS}tbl tr[data-sel] td.${CSS_NS}chkCol{box-shadow:inset 3px 0 0 var(--dsw-alias-state-business-primary)}
@@ -79,7 +79,7 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
 .${CSS_NS}hist{display:flex;gap:10px;font-size:12px;padding:4px 2px;border-radius:5px;cursor:pointer;align-items:baseline}
 .${CSS_NS}hist:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .${CSS_NS}histTime{color:var(--dsw-alias-label-tertiary);flex:none}
-.${CSS_NS}histSql{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px}
+.${CSS_NS}histSql{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--ds-font-family-code,Consolas,'Cascadia Code','PingFang SC','Microsoft YaHei',monospace);font-size:11.5px}
 .${CSS_NS}spinDot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dsw-alias-state-warn-primary);animation:${CSS_NS}pulse 1.2s infinite}
 @keyframes ${CSS_NS}pulse{0%,100%{opacity:.4}50%{opacity:1}}
 .${CSS_NS}scrollList{flex-direction:column;gap:6px;min-height:0;overflow:auto;display:flex}
@@ -87,10 +87,10 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
 .${CSS_NS}sqlWrap .${CSS_NS}textarea{flex:1;min-height:96px;width:100%}
 .${CSS_NS}cmHost{flex:1;min-height:96px;width:100%;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;overflow:hidden}
 .${CSS_NS}cmHost:focus-within{border-color:var(--dsw-alias-state-business-primary)}
-.${CSS_NS}cmHost .cm-editor{height:100%}
+.${CSS_NS}cmHost .cm-editor{height:100%;font-family:var(--ds-font-family-code,Consolas,'Cascadia Code','PingFang SC','Microsoft YaHei',monospace)}
 .${CSS_NS}cmHost .cm-scroller{min-height:96px}
 .${CSS_NS}complList{position:absolute;top:100%;left:0;z-index:30;min-width:280px;max-width:420px;max-height:236px;overflow:auto;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;box-shadow:var(--dsw-shadow-lv3);margin-top:2px}
-.${CSS_NS}complItem{display:flex;gap:10px;align-items:center;padding:4px 10px;cursor:pointer;font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.${CSS_NS}complItem{display:flex;gap:10px;align-items:center;padding:4px 10px;cursor:pointer;font-size:12.5px;font-family:var(--ds-font-family-code,Consolas,'Cascadia Code','PingFang SC','Microsoft YaHei',monospace)}
 .${CSS_NS}complItem:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .${CSS_NS}complItem[data-active]{background:var(--dsw-alias-interactive-bg-hover)}
 .${CSS_NS}complText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
