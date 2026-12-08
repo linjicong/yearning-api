@@ -83,6 +83,27 @@ def _err(e: Exception) -> tuple:
     return jsonify({"error": msg, "code": 500}), 200
 
 
+def _json_default(o):
+    """JSON 序列化兜底：把查询结果里的非 JSON 类型转成前端认识的形态。
+
+    Yearning 后端把 MySQL 时间字段回成 msgpack ``Timestamp`` 对象（seconds/nanoseconds）；
+    protobuf Timestamp 用 nanos。统一转成 ``Timestamp(seconds=N, nanoseconds=M)`` 字符串，
+    与插件 client.js 的 tryFormatTs / sqlLiteral 规则一致（表格显示、复制 INSERT 都靠它）。
+    """
+    sec = getattr(o, "seconds", None)
+    if sec is not None:
+        nano = getattr(o, "nanoseconds", getattr(o, "nanos", 0)) or 0
+        try:
+            return f"Timestamp(seconds={int(sec)}, nanoseconds={int(nano)})"
+        except (TypeError, ValueError):
+            pass
+    if hasattr(o, "isoformat"):
+        return o.isoformat()
+    if isinstance(o, (bytes, bytearray)):
+        return bytes(o).decode("utf-8", "replace")
+    return str(o)
+
+
 # ---------------- 页面 ----------------
 
 
@@ -230,7 +251,12 @@ def query():
     del HISTORY[50:]
     out = dict(r)
     out["elapsed"] = round(elapsed, 2)
-    return jsonify(out)
+    # 结果里可能含 msgpack Timestamp / datetime 等非 JSON 类型，用 default 兜底序列化
+    # （否则 jsonify 会抛 TypeError: Object of type Timestamp is not JSON serializable → 500）
+    return APP.response_class(
+        json.dumps(out, ensure_ascii=False, default=_json_default),
+        mimetype="application/json",
+    )
 
 
 @APP.post("/api/end")
@@ -797,7 +823,8 @@ function renderTable(){
     for (const f of r.field){
       const td = document.createElement("td");
       const v = row[f];
-      td.textContent = v === null || v === undefined ? "NULL" : String(v);
+      const ts = tryFormatTs(f, v);
+      td.textContent = v === null || v === undefined ? "NULL" : (ts || String(v));
       td.title = td.textContent;
       tr.appendChild(td);
     }
@@ -870,6 +897,25 @@ function csvCell(v){
 // 列名是否带时间语义（判断裸 unix 秒/毫秒要不要保持数字，防止误转日期串）
 const TS_NAME_RE = /(time|date|_at$|^at$|^ts$|created|updated|expire|approve)/i;
 const fmtTsName = (name) => TS_NAME_RE.test(String(name));
+
+// 表格展示：Timestamp(seconds=...) 字符串 / 时间列的裸 unix 秒毫秒 → 本地可读时间
+const PROTO_TS_RE = /^Timestamp\(seconds=(\d+)(?:\s*,\s*nanoseconds=(\d+))?\)$/i;
+function tryFormatTs(name, raw){
+  if (raw === null || raw === undefined) return null;
+  const s = String(raw).trim();
+  const m = s.match(PROTO_TS_RE);
+  if (m){
+    const ms = Number(m[1]) * 1000 + Math.floor(Number(m[2] || 0) / 1e6);
+    return new Date(ms).toLocaleString("zh-CN", { hour12: false });
+  }
+  if (fmtTsName(name) && /^\d{10,13}$/.test(s)){
+    const n = Number(s);
+    const ms = s.length === 13 ? n : n * 1000;
+    const d = new Date(ms);
+    if (d.getFullYear() > 1971 && d.getFullYear() < 2100) return d.toLocaleString("zh-CN", { hour12: false });
+  }
+  return null;
+}
 
 // 数据库真实值 → SQL 字面量。要的是"库里存的值"，不是界面上的展示值：
 // NULL→NULL；number→裸数字；boolean→1/0；Protobuf Timestamp→FROM_UNIXTIME(秒[.毫秒])；
