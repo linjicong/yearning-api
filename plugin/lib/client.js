@@ -26504,6 +26504,24 @@ function buildInsert(table, field, rows) {
 VALUES
 ${tuples.join(",\n")};`;
 }
+function analyzeSqlTable(sql2) {
+  if (!sql2 || !String(sql2).trim()) return { table: null, single: false };
+  let s = String(sql2);
+  s = s.replace(/--[^\n\r]*/g, " ");
+  s = s.replace(/\/\*[\s\S]*?\*\//g, " ");
+  s = s.replace(/'(?:[^'\\]|\\.)*'/g, "''");
+  s = s.replace(/"(?:[^"\\]|\\.)*"/g, '""');
+  const m = s.match(/\bfrom\b([\s\S]*?)(?:\bwhere\b|\bgroup\b|\border\b|\bhaving\b|\blimit\b|\bunion\b|\bfor\b|$)/i);
+  if (!m) return { table: null, single: false };
+  const from = m[1].trim();
+  if (!from) return { table: null, single: false };
+  if (/\bjoin\b/i.test(from) || /,/.test(from) || /\(/.test(from)) {
+    return { table: null, single: false };
+  }
+  const tbl = from.split(/\s+/)[0].replace(/[`"']/g, "").replace(/;$/, "");
+  if (!tbl || /^dual$/i.test(tbl)) return { table: null, single: false };
+  return { table: tbl, single: true };
+}
 function Workbench() {
   const [state, setState] = useState(() => {
     const st = loadUiState();
@@ -26785,6 +26803,10 @@ function Workbench() {
   useEffect(() => {
     saveUiState({ insertTable });
   }, [insertTable]);
+  useEffect(() => {
+    const info = analyzeSqlTable(activeTab.resultSql || "");
+    setInsertTable(info.single ? info.table : "");
+  }, [activeTab.id, activeTab.resultSql]);
   const stopPoll = () => {
     if (pollRef.current) {
       clearInterval(pollRef.current);
@@ -26900,7 +26922,7 @@ function Workbench() {
       refreshStatus();
       return;
     }
-    updateTab(t.id, { result: p, resultIdx: 0, busy: false });
+    updateTab(t.id, { result: p, resultIdx: 0, busy: false, resultSql: t.sql });
     if (p.auto_limit) notify("\u88F8 SELECT \u672A\u5199 LIMIT\uFF0C\u5DF2\u81EA\u52A8\u8865 LIMIT 1000", "warn", 3500);
     const entry = {
       ts: (/* @__PURE__ */ new Date()).toLocaleString("zh-CN", { hour12: false, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }),
@@ -26976,9 +26998,14 @@ function Workbench() {
       notify("\u5F53\u524D\u65E0\u7ED3\u679C\u53EF\u590D\u5236", "warn");
       return;
     }
-    const table = insertTable.trim();
+    const info = analyzeSqlTable(activeTab?.resultSql || "");
+    if (!info.single) {
+      notify("\u4EC5\u5355\u8868\u67E5\u8BE2\uFF08SELECT ... FROM \u5355\u8868\uFF09\u53EF\u590D\u5236\u4E3A INSERT", "warn");
+      return;
+    }
+    const table = (insertTable || info.table || "").trim();
     if (!table) {
-      notify("\u8BF7\u5148\u5728\u300C\u8868\u540D\u300D\u91CC\u586B\u76EE\u6807\u8868", "warn");
+      notify("\u672A\u80FD\u8BC6\u522B\u76EE\u6807\u8868", "warn");
       return;
     }
     const visible = (r.data ?? []).slice(0, MAX_TBL_ROWS);
@@ -27062,6 +27089,8 @@ function Workbench() {
   const qres = activeTab?.result;
   const results = qres?.results ?? [];
   const cur = results[activeTab?.resultIdx ?? 0];
+  const insertInfo = analyzeSqlTable(activeTab?.resultSql || "");
+  const canInsert = insertInfo.single && !!(cur && cur.data && cur.data.length);
   return h2(
     "div",
     { className: `${CSS_NS}view` },
@@ -27333,15 +27362,17 @@ function Workbench() {
                   h2("input", {
                     className: `${CSS_NS}input`,
                     style: { width: "120px", padding: "4px 8px", fontSize: "12px" },
-                    placeholder: "\u8868\u540D",
+                    placeholder: insertInfo.single ? "\u8868\u540D\uFF08\u81EA\u52A8\u8BC6\u522B\uFF09" : "\u975E\u5355\u8868\uFF0C\u4E0D\u652F\u6301",
                     value: insertTable,
+                    disabled: !insertInfo.single,
                     onChange: (e) => setInsertTable(e.target.value),
-                    title: "INSERT \u7684\u76EE\u6807\u8868\u540D\uFF08\u652F\u6301 db.table\uFF09"
+                    title: insertInfo.single ? `\u76EE\u6807\u8868\uFF1A${insertInfo.table}\uFF08\u81EA\u52A8\u4ECE SQL \u8BC6\u522B\uFF0C\u53EF\u6539\uFF09` : "\u4EC5\u5355\u8868\u67E5\u8BE2\uFF08SELECT ... FROM \u5355\u8868\uFF09\u53EF\u590D\u5236\u4E3A INSERT"
                   }),
                   h2("button", {
                     className: `${CSS_NS}btn`,
                     onClick: copyInsert,
-                    title: selRows.size ? `\u590D\u5236\u52FE\u9009\u7684 ${selRows.size} \u884C\u4E3A INSERT` : "\u590D\u5236\u5168\u90E8\u884C\u4E3A INSERT"
+                    disabled: !canInsert,
+                    title: !insertInfo.single ? "\u4EC5\u5355\u8868\u67E5\u8BE2\u53EF\u590D\u5236\u4E3A INSERT" : !canInsert ? "\u5F53\u524D\u65E0\u7ED3\u679C" : selRows.size ? `\u590D\u5236\u52FE\u9009\u7684 ${selRows.size} \u884C\u4E3A INSERT` : "\u590D\u5236\u5168\u90E8\u884C\u4E3A INSERT"
                   }, "\u590D\u5236 INSERT"),
                   h2("button", { className: `${CSS_NS}btn`, onClick: exportCsv }, "CSV"),
                   h2("button", { className: `${CSS_NS}btn`, onClick: exportXlsx }, "Excel"),

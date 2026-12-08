@@ -493,6 +493,7 @@ let curResultIdx = 0;
 let pollTimer = null;
 let selRows = new Set();   // 勾选的结果行号（当前结果集，渲染时重建）
 let MAX_ROWS = 500;        // 结果表格渲染上限（勾选/全选只作用于可见行）
+let lastQuerySql = "";     // 产生当前结果的那条 SQL（复制 INSERT 靠它识别目标表/是否单表）
 
 function toast(msg, kind="info", ms=3800){
   const t = document.createElement("div");
@@ -739,6 +740,7 @@ async function runQuery(sql, schema){
     }
     curResults = j.results || [];
     curResultIdx = 0;
+    lastQuerySql = sql;    // 记住产生这批结果的 SQL（复制 INSERT 识别目标表用）
     renderResults(j);
     await refreshStatus();
     loadHistory();
@@ -760,6 +762,7 @@ function renderResults(j){
     $("#result-tbl").querySelector("thead").innerHTML = "";
     $("#result-tbl").querySelector("tbody").innerHTML = "";
     $("#result-meta").innerHTML = "";
+    updateInsertState();
     return;
   }
   curResults.forEach((r, i) => {
@@ -780,6 +783,7 @@ function renderResults(j){
     `<span>耗时 ${j.query_time ?? "-"} ms</span><span>结果集 ${curResults.length} 个</span>` +
     `<span>共 ${totalRows} 行</span>` +
     (j.export ? '<span class="badge ok">可导出</span>' : "");
+  updateInsertState();
 }
 
 function renderTable(){
@@ -948,6 +952,52 @@ function buildInsert(table, field, rows){
   return `INSERT INTO ${quoteIdent(table)} (${cols.join(", ")})\nVALUES\n${tuples.join(",\n")};`;
 }
 
+// 分析 SQL 的目标表 / 是否单表。复制 INSERT 只对「SELECT ... FROM 单表」有意义，
+// JOIN/多表/子查询/聚合派生出的结果无法 INSERT 回某一张表，故返回 single=false。
+// 返回 {table: "db.tbl"|null, single: bool}
+function analyzeSqlTable(sql){
+  if (!sql || !String(sql).trim()) return { table: null, single: false };
+  let s = String(sql);
+  s = s.replace(/--[^\n\r]*/g, " ");            // 行注释
+  s = s.replace(/\/\*[\s\S]*?\*\//g, " ");       // 块注释
+  s = s.replace(/'(?:[^'\\]|\\.)*'/g, "''");     // 单引号字符串
+  s = s.replace(/"(?:[^"\\]|\\.)*"/g, '""');     // 双引号字符串
+  const m = s.match(/\bfrom\b([\s\S]*?)(?:\bwhere\b|\bgroup\b|\border\b|\bhaving\b|\blimit\b|\bunion\b|\bfor\b|$)/i);
+  if (!m) return { table: null, single: false };
+  const from = m[1].trim();
+  if (!from) return { table: null, single: false };
+  // 多表：JOIN / 逗号并列 / 子查询括号
+  if (/\bjoin\b/i.test(from) || /,/.test(from) || /\(/.test(from)) {
+    return { table: null, single: false };
+  }
+  let tbl = from.split(/\s+/)[0].replace(/[`"']/g, "").replace(/;$/, "");
+  if (!tbl || /^dual$/i.test(tbl)) return { table: null, single: false };
+  return { table: tbl, single: true };
+}
+
+// 根据当前结果的 SQL 自动填表名、按「单表/非单表」启用或禁用复制 INSERT
+function updateInsertState(){
+  const info = analyzeSqlTable(lastQuerySql);
+  const ins = $("#ins-table"), btn = $("#btn-insert");
+  if (!ins || !btn) return;
+  const r = curResults[curResultIdx];
+  const hasRows = !!(r && r.data && r.data.length);
+  const ok = info.single && hasRows;
+  if (info.single){
+    insertTable = info.table;
+    ins.value = info.table;
+  } else {
+    insertTable = "";
+    ins.value = "";
+  }
+  ins.disabled = !ok;
+  ins.placeholder = info.single ? "表名（自动识别）"
+    : (lastQuerySql ? "非单表查询，不支持" : "表名");
+  btn.disabled = !ok;
+  btn.title = ok ? `复制为 INSERT（目标表 ${info.table}）`
+    : (info.single ? "当前无结果" : "仅单表查询（SELECT ... FROM 单表）可复制为 INSERT");
+}
+
 function currentResult(){
   return curResults[curResultIdx] || null;
 }
@@ -966,8 +1016,11 @@ function toggleAll(visibleCount){
 async function copyInsert(){
   const r = currentResult();
   if (!r || !r.data.length){ toast("当前无结果可复制", "warn"); return; }
-  const table = insertTable.trim();
-  if (!table){ toast("请先在「表名」里填目标表", "warn"); return; }
+  const info = analyzeSqlTable(lastQuerySql);
+  if (!info.single){ toast("仅单表查询（SELECT ... FROM 单表）可复制为 INSERT", "warn"); return; }
+  // 表名：自动识别的优先，允许输入框覆盖
+  const table = (insertTable || info.table || "").trim();
+  if (!table){ toast("未能识别目标表", "warn"); return; }
   const visible = r.data.slice(0, MAX_ROWS);
   // 有勾选 → 用勾选行（按行号升序）；没勾选 → 复制全部可见行
   const rows = selRows.size

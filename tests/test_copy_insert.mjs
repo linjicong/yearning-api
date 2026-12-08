@@ -39,8 +39,8 @@ if (startIdx < 0 || endIdx < 0 || endIdx < startIdx) {
 }
 const block = src.slice(startIdx, endIdx);
 
-const helpers = new Function(`${block}\nreturn { sqlLiteral, quoteIdent, buildInsert, fmtTsName, tryFormatTs };`)();
-const { sqlLiteral, quoteIdent, buildInsert, fmtTsName } = helpers;
+const helpers = new Function(`${block}\nreturn { sqlLiteral, quoteIdent, buildInsert, analyzeSqlTable, fmtTsName, tryFormatTs };`)();
+const { sqlLiteral, quoteIdent, buildInsert, analyzeSqlTable, fmtTsName } = helpers;
 
 let failures = 0;
 function check(name, cond, detail) {
@@ -132,9 +132,33 @@ check('copyInsert 写剪贴板', /clipboard\.writeText/.test(copyInsertBody));
   }
   const fromRender = src.slice(renderStart, renderEnd);
   check('结果区有「复制 INSERT」按钮', /复制 INSERT/.test(fromRender));
-  check('结果区有表名输入框', /placeholder: '表名'/.test(fromRender));
+  check('结果区有表名输入框', /'表名（自动识别）'/.test(fromRender));
   check('表格有全选复选框', /全选\/取消全选/.test(fromRender));
   check('表格有行勾选复选框', /勾选此行，复制为 INSERT/.test(fromRender));
+}
+
+// ---------- F. analyzeSqlTable：表名自动识别 + 仅单表可复制 ----------
+{
+  const cases = [
+    ['单表', 'SELECT * FROM users', 'users', true],
+    ['带库名', 'SELECT * FROM db.users u WHERE id=1', 'db.users', true],
+    ['反引号库表', 'SELECT * FROM `zy`.`orders`', 'zy.orders', true],
+    ['聚合单表', 'SELECT count(*) FROM users', 'users', true],
+    ['字符串含 from', "SELECT 'from' AS x FROM users", 'users', true],
+    ['JOIN 多表', 'SELECT * FROM users u JOIN orders o ON u.id=o.uid', null, false],
+    ['逗号多表', 'SELECT * FROM a, b', null, false],
+    ['子查询', 'SELECT * FROM (SELECT * FROM t) x', null, false],
+    ['无 FROM', 'SELECT 1', null, false],
+    ['注释干扰', 'SELECT * /* from x */ FROM users -- from y', 'users', true],
+  ];
+  let bad = 0;
+  for (const [label, sql, wantTable, wantSingle] of cases) {
+    const r = analyzeSqlTable(sql);
+    const ok = r.table === wantTable && r.single === wantSingle;
+    if (!ok) { bad++; console.log(`[FAIL] analyzeSqlTable ${label}: got=${JSON.stringify(r)} want=${wantTable}/${wantSingle}`); }
+    else console.log(`[ok] analyzeSqlTable ${label} → ${r.table ?? 'null'} / single=${r.single}`);
+  }
+  failures += bad;
 }
 
 console.log('');
@@ -142,4 +166,4 @@ if (failures) {
   console.log(`[FAIL] ${failures} 项断言失败`);
   process.exit(1);
 }
-console.log('[ok] 复制为 INSERT 的字面量与 INSERT 生成正确');
+console.log('[ok] 复制为 INSERT 的字面量、INSERT 生成、表名自动识别与单表判定均正确');
