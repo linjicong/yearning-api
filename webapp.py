@@ -322,7 +322,8 @@ textarea{font-family:var(--mono); font-size:13px; line-height:1.5; resize:vertic
   font-size:12px; cursor:pointer; background:var(--panel2)}
 #result-tabs .tab.active{border-color:var(--accent); color:var(--accent2)}
 .tbl-wrap{overflow:auto; max-height:480px; border:1px solid var(--border); border-radius:6px}
-table{border-collapse:collapse; width:100%; font-size:12.5px; font-family:var(--mono)}
+table{border-collapse:collapse; width:100%; min-width:max-content; table-layout:auto;
+  font-size:12.5px; font-family:var(--mono)}
 th,td{border-bottom:1px solid var(--border); padding:5px 10px; text-align:left; white-space:nowrap;
   max-width:420px; overflow:hidden; text-overflow:ellipsis}
 th{background:var(--panel2); position:sticky; top:0; cursor:pointer; user-select:none}
@@ -825,6 +826,11 @@ $("#result-tbl").addEventListener("click", (e) => {
 
 // ---------- CSV 导出 ----------
 
+// 复制为 INSERT：记住上次填的目标表名（localStorage）
+const LS_KEY = "yearning-webapp:ui";
+const lsGetAll = () => { try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch { return {}; } };
+const lsSet = (patch) => { try { localStorage.setItem(LS_KEY, JSON.stringify({ ...lsGetAll(), ...patch })); } catch {} };
+
 // 复制为 INSERT 的表名输入：恢复上次填写 + 记住本次
 let insertTable = lsGetAll().insertTable || "";
 const insInput = $("#ins-table");
@@ -861,11 +867,6 @@ function csvCell(v){
 }
 
 // ---------- 复制为 INSERT（单选/多选结果行） ----------
-// 记住上次填的目标表名
-const LS_KEY = "yearning-webapp:ui";
-const lsGetAll = () => { try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch { return {}; } };
-const lsSet = (patch) => { try { localStorage.setItem(LS_KEY, JSON.stringify({ ...lsGetAll(), ...patch })); } catch {} };
-
 // 列名是否带时间语义（判断裸 unix 秒/毫秒要不要保持数字，防止误转日期串）
 const TS_NAME_RE = /(time|date|_at$|^at$|^ts$|created|updated|expire|approve)/i;
 const fmtTsName = (name) => TS_NAME_RE.test(String(name));
