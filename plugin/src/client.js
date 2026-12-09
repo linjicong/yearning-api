@@ -19,11 +19,12 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
 
     const API = '/api/yearning';
     // 面板版本标识：每次构建更新，显示在面板标题处，用于确认加载的是不是最新构建
-    const PANEL_BUILD = 'v1.0.4 (2026-12-09 10:05)';
+    const PANEL_BUILD = 'v1.0.5 (2026-12-09 14:20)';
     const CSS_NS = 'ynp';
 
     // ---------- styles (theme tokens only) ----------
     const css = `
+.${CSS_NS}view, .${CSS_NS}view *, .${CSS_NS}view *::before, .${CSS_NS}view *::after{box-sizing:border-box}
 .${CSS_NS}view{height:100%;min-height:0;overflow:hidden}
 .${CSS_NS}panel{background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);flex-direction:column;gap:10px;padding:14px 16px 16px;height:100%;min-height:0;display:flex}
 .${CSS_NS}head{flex:none;align-items:center;gap:10px;display:flex}

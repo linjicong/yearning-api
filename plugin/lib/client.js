@@ -26181,9 +26181,10 @@ var { tags } = require_dist6();
 var { analyzeSqlContext: analyzeSqlContext2, buildSqlCompletionItems: buildSqlCompletionItems2, planFieldLookups: planFieldLookups2 } = (init_sql_completion(), __toCommonJS(sql_completion_exports));
 var h = React.createElement;
 var API = "/api/yearning";
-var PANEL_BUILD = "v1.0.4 (2026-12-09 10:05)";
+var PANEL_BUILD = "v1.0.5 (2026-12-09 14:20)";
 var CSS_NS = "ynp";
 var css = `
+.${CSS_NS}view, .${CSS_NS}view *, .${CSS_NS}view *::before, .${CSS_NS}view *::after{box-sizing:border-box}
 .${CSS_NS}view{height:100%;min-height:0;overflow:hidden}
 .${CSS_NS}panel{background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);flex-direction:column;gap:10px;padding:14px 16px 16px;height:100%;min-height:0;display:flex}
 .${CSS_NS}head{flex:none;align-items:center;gap:10px;display:flex}

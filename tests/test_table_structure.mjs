@@ -67,6 +67,11 @@ const check = (name, cond, detail) => {
   else { failures++; console.log(`[FAIL] ${name}${detail ? ` — ${detail}` : ''}`); }
 };
 const kid = (el, i) => (Array.isArray(el.props.children) ? el.props.children[i] : el.props.children);
+// box-sizing 契约：插件整个子树必须 border-box（否则 panel height:100% + padding 撑出容器 30px，
+// 底部的 SQL 工单区被裁——2026-12-09 用户实测 panel 1248 vs 容器 1218 实锤）
+check('插件 CSS 声明 view 子树 box-sizing:border-box',
+  /\$\{CSS_NS\}view, \.\$\{CSS_NS\}view \*, \.\$\{CSS_NS\}view \*::before, \.\$\{CSS_NS\}view \*::after\{box-sizing:border-box\}/.test(src),
+  '缺少 box-sizing:border-box 规则');
 // React createElement 不会展平嵌套数组（渲染期才展平），测试里手动递归展平
 function flat(c, out = []) {
   if (Array.isArray(c)) { for (const x of c) flat(x, out); return out; }
