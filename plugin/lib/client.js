@@ -27093,7 +27093,7 @@ function Workbench() {
         "div",
         { className: `${CSS_NS}head` },
         h2("span", { className: `${CSS_NS}title`, title: `Yearning \u67E5\u8BE2\u5DE5\u4F5C\u53F0 ${PANEL_BUILD}` }, "Yearning \u67E5\u8BE2\u5DE5\u4F5C\u53F0"),
-        h2("span", { className: `${CSS_NS}meta` }, `${state.user}${state.real_name ? " \xB7 " + state.real_name : ""} @ ${state.host}`),
+        h2("span", { className: `${CSS_NS}meta` }, `${state.user}${state.real_name && state.real_name !== state.user ? " \xB7 " + state.real_name : ""} @ ${state.host}`),
         h2("button", { className: `${CSS_NS}btn`, onClick: async () => {
           await apiCall("logout");
           saveUiState({ remember: false });

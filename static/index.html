@@ -291,7 +291,7 @@ async function tryAutoLogin(){
   $('#lg-host').value = st.default_host || 'https://yearning.example.com';
   if (!st.logged_in){ showLogin(); return; }
   state = st; showMain();
-  $('#tb-user').textContent = `${st.user}${st.real_name?' · '+st.real_name:''}`;
+  $('#tb-user').textContent = `${st.user}${st.real_name && st.real_name !== st.user ? ' · ' + st.real_name : ''}`;
   $('#tb-meta').textContent = st.host;
   if (st.error) toast(st.error, 'err', 6000);
   await refreshAll();
@@ -303,7 +303,7 @@ $('#btn-login').onclick = async () => {
     const j = await api('/api/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({host:$('#lg-host').value, username:$('#lg-user').value, password:$('#lg-pass').value, ldap:$('#lg-ldap').checked})});
     if (j.error){ $('#lg-err').textContent = j.error; return; }
     $('#lg-pass').value=''; showMain();
-    $('#tb-user').textContent = `${j.user}${j.real_name?' · '+j.real_name:''}`; $('#tb-meta').textContent = j.host;
+    $('#tb-user').textContent = `${j.user}${j.real_name && j.real_name !== j.user ? ' · ' + j.real_name : ''}`; $('#tb-meta').textContent = j.host;
     toast(`登录成功：${j.user}`, 'ok'); await refreshAll();
   }catch(e){ $('#lg-err').textContent = String(e.message||e); }
   finally{ btn.disabled=false; btn.textContent='登 录'; }
