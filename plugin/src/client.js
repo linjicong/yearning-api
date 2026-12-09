@@ -1137,6 +1137,7 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
                     changeSources !== null && changeSources.length === 0 ? h2('span', { className: `${CSS_NS}muted` }, '无可用数据源') : null,
                     changeSources === null ? h2('span', { className: `${CSS_NS}muted` }, '加载中…') : null)),
                 h2('div', { className: `${CSS_NS}right` },
+                  h2('div', { className: `${CSS_NS}rightMain`, style: { gap: '8px' } },
                   h2('div', { className: `${CSS_NS}row` },
                     h2('label', { className: `${CSS_NS}check` },
                       h2('input', { type: 'radio', checked: orderKind === 1, onChange: () => setOrderKind(1) }), 'DML'),
@@ -1193,7 +1194,7 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
                       o.status === 2 ? h2('button', {
                         className: `${CSS_NS}btn`, style: { flex: 'none', fontSize: '11px', padding: '1px 8px' },
                         onClick: () => doSqlUndo(o.work_id),
-                      }, '撤单') : null))) : null)) : null)),
+                      }, '撤单') : null))) : null))) : null)),
         toast ? h2('div', { className: `${CSS_NS}toast`, 'data-kind': toast.kind }, toast.msg) : null);
     }
 

@@ -27505,112 +27505,116 @@ function Workbench() {
             { className: `${CSS_NS}right` },
             h2(
               "div",
-              { className: `${CSS_NS}row` },
+              { className: `${CSS_NS}rightMain`, style: { gap: "8px" } },
               h2(
-                "label",
-                { className: `${CSS_NS}check` },
-                h2("input", { type: "radio", checked: orderKind === 1, onChange: () => setOrderKind(1) }),
-                "DML"
+                "div",
+                { className: `${CSS_NS}row` },
+                h2(
+                  "label",
+                  { className: `${CSS_NS}check` },
+                  h2("input", { type: "radio", checked: orderKind === 1, onChange: () => setOrderKind(1) }),
+                  "DML"
+                ),
+                h2(
+                  "label",
+                  { className: `${CSS_NS}check` },
+                  h2("input", { type: "radio", checked: orderKind === 0, onChange: () => setOrderKind(0) }),
+                  "DDL"
+                ),
+                h2(
+                  "select",
+                  {
+                    className: `${CSS_NS}select`,
+                    style: { width: "180px", marginLeft: "auto" },
+                    value: orderSchema,
+                    disabled: !orderSchemas.length,
+                    onChange: (e) => {
+                      setOrderSchema(e.target.value);
+                      rememberSchema(orderSel?.source_id, e.target.value);
+                    }
+                  },
+                  orderSchemas.length ? orderSchemas.map((d) => h2("option", { key: d, value: d }, d)) : [h2("option", { key: "none", value: "" }, "\u9009\u6570\u636E\u6E90\u540E\u52A0\u8F7D\u5E93")]
+                ),
+                orderSel ? null : h2("span", { className: `${CSS_NS}muted`, style: { fontSize: "11px" } }, "\u5148\u9009\u6570\u636E\u6E90")
               ),
+              h2("textarea", {
+                className: `${CSS_NS}textarea`,
+                value: orderSql,
+                spellCheck: false,
+                placeholder: "\u53D8\u66F4 SQL\uFF08DDL/DML\uFF0C\u72EC\u7ACB\u4E8E\u67E5\u8BE2\u533A\uFF1B\u81EA\u52A8\u4FDD\u5B58\uFF09",
+                style: { minHeight: "72px", flex: "1" },
+                onChange: (e) => setOrderSql(e.target.value)
+              }),
+              h2("input", { className: `${CSS_NS}input`, placeholder: "\u5DE5\u5355\u8BF4\u660E\uFF08\u5C55\u793A\u7ED9\u5BA1\u6838\u4EBA\uFF09", value: orderText, onChange: (e) => setOrderText(e.target.value) }),
               h2(
-                "label",
-                { className: `${CSS_NS}check` },
-                h2("input", { type: "radio", checked: orderKind === 0, onChange: () => setOrderKind(0) }),
-                "DDL"
+                "div",
+                { className: `${CSS_NS}row` },
+                h2("button", { className: `${CSS_NS}btn`, onClick: doSqlTest, disabled: ordersBusy || !orderSel }, ordersBusy ? "\u9884\u68C0\u4E2D\u2026" : "\u2460 \u9884\u68C0"),
+                // 提交按钮只在预检完成且无错误级时出现（两步流）
+                auditResult && (auditResult.unavailable || !(auditResult.items ?? []).some((x) => x.level === 2)) ? h2("button", { className: `${CSS_NS}btnPrimary`, onClick: doSqlPost, disabled: ordersBusy || !orderSel }, "\u2461 \u63D0\u4EA4 SQL \u5DE5\u5355") : null
               ),
-              h2(
-                "select",
-                {
-                  className: `${CSS_NS}select`,
-                  style: { width: "180px", marginLeft: "auto" },
-                  value: orderSchema,
-                  disabled: !orderSchemas.length,
-                  onChange: (e) => {
-                    setOrderSchema(e.target.value);
-                    rememberSchema(orderSel?.source_id, e.target.value);
-                  }
-                },
-                orderSchemas.length ? orderSchemas.map((d) => h2("option", { key: d, value: d }, d)) : [h2("option", { key: "none", value: "" }, "\u9009\u6570\u636E\u6E90\u540E\u52A0\u8F7D\u5E93")]
-              ),
-              orderSel ? null : h2("span", { className: `${CSS_NS}muted`, style: { fontSize: "11px" } }, "\u5148\u9009\u6570\u636E\u6E90")
-            ),
-            h2("textarea", {
-              className: `${CSS_NS}textarea`,
-              value: orderSql,
-              spellCheck: false,
-              placeholder: "\u53D8\u66F4 SQL\uFF08DDL/DML\uFF0C\u72EC\u7ACB\u4E8E\u67E5\u8BE2\u533A\uFF1B\u81EA\u52A8\u4FDD\u5B58\uFF09",
-              style: { minHeight: "72px", flex: "1" },
-              onChange: (e) => setOrderSql(e.target.value)
-            }),
-            h2("input", { className: `${CSS_NS}input`, placeholder: "\u5DE5\u5355\u8BF4\u660E\uFF08\u5C55\u793A\u7ED9\u5BA1\u6838\u4EBA\uFF09", value: orderText, onChange: (e) => setOrderText(e.target.value) }),
-            h2(
-              "div",
-              { className: `${CSS_NS}row` },
-              h2("button", { className: `${CSS_NS}btn`, onClick: doSqlTest, disabled: ordersBusy || !orderSel }, ordersBusy ? "\u9884\u68C0\u4E2D\u2026" : "\u2460 \u9884\u68C0"),
-              // 提交按钮只在预检完成且无错误级时出现（两步流）
-              auditResult && (auditResult.unavailable || !(auditResult.items ?? []).some((x) => x.level === 2)) ? h2("button", { className: `${CSS_NS}btnPrimary`, onClick: doSqlPost, disabled: ordersBusy || !orderSel }, "\u2461 \u63D0\u4EA4 SQL \u5DE5\u5355") : null
-            ),
-            // 预检结果明细（面板内展示，替代 toast）
-            auditResult ? h2(
-              "div",
-              { className: `${CSS_NS}scrollList`, style: { gap: "3px" } },
-              auditResult.unavailable ? h2(
-                "span",
-                { className: `${CSS_NS}muted`, style: { fontSize: "12px" } },
-                `\u9884\u68C0\u63A5\u53E3\u4E0D\u53EF\u7528\uFF08${(auditResult.detail ?? "").slice(0, 60)}\uFF09\uFF0C\u53EF\u76F4\u63A5\u63D0\u4EA4\uFF08\u5BA1\u6838\u4EBA\u4ECD\u4F1A\u4EBA\u5DE5\u5BA1\u6838\uFF09`
-              ) : (auditResult.items ?? []).length === 0 ? h2("span", { className: `${CSS_NS}badge`, "data-kind": "ok" }, "\u9884\u68C0\u901A\u8FC7\uFF1A\u65E0\u544A\u8B66\uFF0C\u53EF\u4EE5\u63D0\u4EA4") : [
-                ...(auditResult.items ?? []).slice(0, 8).map((x, i) => h2(
+              // 预检结果明细（面板内展示，替代 toast）
+              auditResult ? h2(
+                "div",
+                { className: `${CSS_NS}scrollList`, style: { gap: "3px" } },
+                auditResult.unavailable ? h2(
+                  "span",
+                  { className: `${CSS_NS}muted`, style: { fontSize: "12px" } },
+                  `\u9884\u68C0\u63A5\u53E3\u4E0D\u53EF\u7528\uFF08${(auditResult.detail ?? "").slice(0, 60)}\uFF09\uFF0C\u53EF\u76F4\u63A5\u63D0\u4EA4\uFF08\u5BA1\u6838\u4EBA\u4ECD\u4F1A\u4EBA\u5DE5\u5BA1\u6838\uFF09`
+                ) : (auditResult.items ?? []).length === 0 ? h2("span", { className: `${CSS_NS}badge`, "data-kind": "ok" }, "\u9884\u68C0\u901A\u8FC7\uFF1A\u65E0\u544A\u8B66\uFF0C\u53EF\u4EE5\u63D0\u4EA4") : [
+                  ...(auditResult.items ?? []).slice(0, 8).map((x, i) => h2(
+                    "div",
+                    {
+                      key: i,
+                      className: `${CSS_NS}hist`,
+                      title: x.text ?? ""
+                    },
+                    h2(
+                      "span",
+                      { className: `${CSS_NS}badge`, "data-kind": x.level === 2 ? "err" : "warn" },
+                      x.level === 2 ? "\u9519\u8BEF" : "\u8B66\u544A"
+                    ),
+                    h2(
+                      "span",
+                      { className: `${CSS_NS}histSql` },
+                      `${x.table_name ?? ""} \xB7 ${(x.text ?? "").slice(0, 60)}`
+                    )
+                  )),
+                  (auditResult.items ?? []).length > 8 ? h2(
+                    "span",
+                    { className: `${CSS_NS}muted` },
+                    `\u2026 \u5171 ${auditResult.items.length} \u9879\uFF08${auditResult.items.filter((x) => x.level === 2).length} \u9519\u8BEF / ${auditResult.items.filter((x) => x.level !== 2).length} \u8B66\u544A\uFF09`
+                  ) : null,
+                  (auditResult.items ?? []).some((x) => x.level === 2) ? h2("span", { className: `${CSS_NS}badge`, "data-kind": "err" }, "\u5B58\u5728\u9519\u8BEF\u7EA7\u95EE\u9898\uFF0C\u4FEE\u6B63 SQL \u540E\u91CD\u65B0\u9884\u68C0") : h2("span", { className: `${CSS_NS}badge`, "data-kind": "warn" }, "\u4EC5\u8B66\u544A\uFF0C\u53EF\u4EE5\u63D0\u4EA4\uFF08\u5BA1\u6838\u4EBA\u53EF\u89C1\uFF09")
+                ]
+              ) : null,
+              // 我的 SQL 工单列表（紧凑行）
+              orders !== null && orders.length ? h2(
+                "div",
+                { className: `${CSS_NS}scrollList`, style: { maxHeight: "78px" } },
+                orders.map((o) => h2(
                   "div",
                   {
-                    key: i,
+                    key: o.work_id,
                     className: `${CSS_NS}hist`,
-                    title: x.text ?? ""
+                    title: `${o.data_base ?? ""}${o.table ? "." + o.table : ""}
+${o.work_id}`
                   },
-                  h2(
-                    "span",
-                    { className: `${CSS_NS}badge`, "data-kind": x.level === 2 ? "err" : "warn" },
-                    x.level === 2 ? "\u9519\u8BEF" : "\u8B66\u544A"
-                  ),
+                  h2("span", { className: `${CSS_NS}histTime` }, (o.date ?? "").slice(5, 16)),
                   h2(
                     "span",
                     { className: `${CSS_NS}histSql` },
-                    `${x.table_name ?? ""} \xB7 ${(x.text ?? "").slice(0, 60)}`
-                  )
-                )),
-                (auditResult.items ?? []).length > 8 ? h2(
-                  "span",
-                  { className: `${CSS_NS}muted` },
-                  `\u2026 \u5171 ${auditResult.items.length} \u9879\uFF08${auditResult.items.filter((x) => x.level === 2).length} \u9519\u8BEF / ${auditResult.items.filter((x) => x.level !== 2).length} \u8B66\u544A\uFF09`
-                ) : null,
-                (auditResult.items ?? []).some((x) => x.level === 2) ? h2("span", { className: `${CSS_NS}badge`, "data-kind": "err" }, "\u5B58\u5728\u9519\u8BEF\u7EA7\u95EE\u9898\uFF0C\u4FEE\u6B63 SQL \u540E\u91CD\u65B0\u9884\u68C0") : h2("span", { className: `${CSS_NS}badge`, "data-kind": "warn" }, "\u4EC5\u8B66\u544A\uFF0C\u53EF\u4EE5\u63D0\u4EA4\uFF08\u5BA1\u6838\u4EBA\u53EF\u89C1\uFF09")
-              ]
-            ) : null,
-            // 我的 SQL 工单列表（紧凑行）
-            orders !== null && orders.length ? h2(
-              "div",
-              { className: `${CSS_NS}scrollList`, style: { maxHeight: "78px" } },
-              orders.map((o) => h2(
-                "div",
-                {
-                  key: o.work_id,
-                  className: `${CSS_NS}hist`,
-                  title: `${o.data_base ?? ""}${o.table ? "." + o.table : ""}
-${o.work_id}`
-                },
-                h2("span", { className: `${CSS_NS}histTime` }, (o.date ?? "").slice(5, 16)),
-                h2(
-                  "span",
-                  { className: `${CSS_NS}histSql` },
-                  `${o.type === 1 ? "DML" : "DDL"} \xB7 ${o.data_base ?? ""} \xB7 ${o.text ?? ""}`
-                ),
-                h2("span", { className: `${CSS_NS}muted` }, ORDER_STATUS[o.status] ?? o.status),
-                o.status === 2 ? h2("button", {
-                  className: `${CSS_NS}btn`,
-                  style: { flex: "none", fontSize: "11px", padding: "1px 8px" },
-                  onClick: () => doSqlUndo(o.work_id)
-                }, "\u64A4\u5355") : null
-              ))
-            ) : null
+                    `${o.type === 1 ? "DML" : "DDL"} \xB7 ${o.data_base ?? ""} \xB7 ${o.text ?? ""}`
+                  ),
+                  h2("span", { className: `${CSS_NS}muted` }, ORDER_STATUS[o.status] ?? o.status),
+                  o.status === 2 ? h2("button", {
+                    className: `${CSS_NS}btn`,
+                    style: { flex: "none", fontSize: "11px", padding: "1px 8px" },
+                    onClick: () => doSqlUndo(o.work_id)
+                  }, "\u64A4\u5355") : null
+                ))
+              ) : null
+            )
           )
         ) : null
       )

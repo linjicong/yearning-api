@@ -111,3 +111,64 @@ check('数据 td 内容正确', kid(tds[1], 0) === '1' && kid(tds[2], 0) === 'a'
 console.log('');
 if (failures) { console.log(`[FAIL] ${failures} 项断言失败`); process.exit(1); }
 console.log('[ok] 结果表格 DOM 结构正确：div.tblWrap > table > [thead, tbody]');
+
+// ================= SQL 工单区结构（right > rightMain 可滚动内容列） =================
+// 线上症状（2026-12-09）：工单区右列内容直接放在 overflow:hidden 的 right 里，
+// 无滚动容器，内容超高被裁——最下面（预检结果/工单列表）超出界面够不到。
+// 修复：右列内容包一层 rightMain（overflow:auto）。此测试防回归。
+{
+  const START2 = "h2('div', { className: `${CSS_NS}box`, style: orderZoneOpen ?";
+  const s2 = src.indexOf(START2);
+  const tail = src.indexOf("'撤单')", s2);
+  if (s2 < 0 || tail < 0) throw new Error('无法定位 SQL 工单区渲染块（锚点被改动？）');
+  let code2 = src.slice(s2, tail + `'撤单')`.length);
+  // 尾部补上与源码一致的收尾（与源码同步维护；测试作用域止于 box 表达式，不含外层 body 的闭合）
+  code2 += ' : null))) : null))) : null)';
+  const m2 = {
+    h2, CSS_NS,
+    orderZoneOpen: true,
+    setOrderZoneOpen: () => {},
+    orders: [{ work_id: 'w1', data_base: 'db', table: '', date: '2026-12-09 10:00', type: 1, text: '测试', status: 2 }],
+    refreshOrders: () => {}, ordersBusy: false,
+    changeSources: [{ source: 's1', source_id: 'sid', id_c: '生产' }],
+    orderSel: { source_id: 'sid' }, selectOrderSource: () => {},
+    orderKind: 1, setOrderKind: () => {},
+    orderSchema: 'db', orderSchemas: ['db'], rememberSchema: () => {},
+    orderSql: 'UPDATE t SET a=1', setOrderSql: () => {},
+    orderText: '说明', setOrderText: () => {},
+    doSqlTest: () => {}, doSqlPost: () => {}, doSqlUndo: () => {},
+    auditResult: { unavailable: false, items: [{ level: 1, table_name: 't', text: '警告' }] },
+    ORDER_STATUS: { 1: '已执行', 2: '待审核' },
+  };
+  const fn2 = new Function(...Object.keys(m2), `"use strict"; return (\n${code2}\n);`);
+  const box2 = fn2(...Object.values(m2));
+
+  const byTag = (list, t) => list.filter((x) => tag(x) === t);
+  const kids2 = kids(box2);
+  check('工单区 box 是 div', tag(box2) === 'div' && (box2.props.className || '').includes('box'));
+  const zone2 = kids2.find((x) => tag(x) === 'div' && (x.props.className || '').includes('zone'));
+  check('box 里有 zone（展开态）', !!zone2);
+  const zk = kids(zone2);
+  const right2 = zk.find((x) => tag(x) === 'div' && (x.props.className || '').includes('right'));
+  check('zone 里有 right', !!right2);
+  const rk = kids(right2);
+  check('★ right 的子节点是 rightMain（可滚动）', rk.length === 1 && (rk[0].props.className || '').includes('rightMain'),
+    `children=${rk.map((x) => tag(x)).join(',')}`);
+  const rm = rk[0];
+  const rmk = kids(rm);
+  const rows = byTag(rmk, 'div');
+  check('rightMain 里有表单行(≥2 个 div)', rows.length >= 2, `divs=${rows.length}`);
+  check('rightMain 里有 textarea(变更 SQL)', rmk.some((x) => tag(x) === 'textarea'));
+  check('rightMain 里有 input(工单说明)', rmk.some((x) => tag(x) === 'input' && (x.props.placeholder || '').includes('工单说明')));
+  const scrollLists = rmk.filter((x) => tag(x) === 'div' && (x.props.className || '').includes('scrollList'));
+  check('rightMain 里有预检/工单列表(≥1 个 scrollList)', scrollLists.length >= 1, `lists=${scrollLists.length}`);
+  // 预检明细行与工单行都是 ynp_hist：用工单列表里的「含撤单按钮的行」来区分
+  const undoRow = scrollLists.flatMap((l) => kids(l)).find((row) =>
+    tag(row) === 'div' && (row.props.className || '').includes('hist')
+      && kids(row).some((x) => tag(x) === 'button'));
+  check('工单列表行渲染(含撤单按钮)', !!undoRow);
+
+  console.log('');
+  if (failures) { console.log(`[FAIL] ${failures} 项断言失败`); process.exit(1); }
+  console.log('[ok] SQL 工单区 DOM 结构正确：right > rightMain > 表单/列表（可滚动，不再溢出）');
+}
