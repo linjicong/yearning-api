@@ -1,0 +1,42 @@
+name: publish-plugin
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Install build dependencies
+        working-directory: plugin
+        run: npm install --no-fund --no-audit
+
+      - name: Build client bundle
+        working-directory: plugin
+        run: node build.mjs
+
+      # 安全门禁：npm 包内容必须不含密钥/证书（files 白名单已排除，此处双保险）
+      # 历史教训：曾差点把内网 CA 证书 zy-root-ca.pem 打进包里。
+      - name: Safety gate - tarball must not contain secrets
+        working-directory: plugin
+        run: |
+          npm pack --dry-run 2>&1 | tee pack.log
+          if grep -Ei '\.pem|__pycache__|\.npmrc|\.p12|id_rsa|\.key' pack.log; then
+            echo "::error::npm 包文件列表匹配到敏感文件，禁止发布"
+            exit 1
+          fi
+
+      - name: Publish to npm
+        working-directory: plugin
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
