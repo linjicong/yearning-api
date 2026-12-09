@@ -924,7 +924,7 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
       return h2('div', { className: `${CSS_NS}view` },
         h2('div', { className: `${CSS_NS}panel` },
           h2('div', { className: `${CSS_NS}head` },
-            h2('span', { className: `${CSS_NS}title` }, `Yearning 查询工作台 ${PANEL_BUILD}`),
+            h2('span', { className: `${CSS_NS}title`, title: `Yearning 查询工作台 ${PANEL_BUILD}` }, 'Yearning 查询工作台'),
             h2('span', { className: `${CSS_NS}meta` }, `${state.user}${state.real_name ? ' · ' + state.real_name : ''} @ ${state.host}`),
             h2('button', { className: `${CSS_NS}btn`, onClick: async () => {
               await apiCall('logout');
