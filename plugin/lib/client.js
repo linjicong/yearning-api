@@ -26181,7 +26181,7 @@ var { tags } = require_dist6();
 var { analyzeSqlContext: analyzeSqlContext2, buildSqlCompletionItems: buildSqlCompletionItems2, planFieldLookups: planFieldLookups2 } = (init_sql_completion(), __toCommonJS(sql_completion_exports));
 var h = React.createElement;
 var API = "/api/yearning";
-var PANEL_BUILD = "v1.0.3 (2026-12-08 15:55)";
+var PANEL_BUILD = "v1.0.4 (2026-12-09 10:05)";
 var CSS_NS = "ynp";
 var css = `
 .${CSS_NS}view{height:100%;min-height:0;overflow:hidden}
@@ -27308,43 +27308,43 @@ function Workbench() {
                         })
                       ),
                       cur.field.map((f) => h2("th", { key: f }, f))
-                    ))
-                  ),
-                  h2(
-                    "tbody",
-                    null,
-                    (cur.data ?? []).slice(0, MAX_TBL_ROWS).map((row, ri) => h2(
-                      "tr",
-                      {
-                        key: ri,
-                        "data-sel": selRows.has(ri) ? "" : void 0
-                      },
-                      h2(
-                        "td",
-                        { className: `${CSS_NS}chkCol` },
-                        h2("input", {
-                          type: "checkbox",
-                          checked: selRows.has(ri),
-                          onChange: () => toggleRow(ri),
-                          title: "\u52FE\u9009\u6B64\u884C\uFF0C\u590D\u5236\u4E3A INSERT"
-                        })
-                      ),
-                      cur.field.map((f) => {
-                        const ts = tryFormatTs(f, row[f]);
-                        return h2("td", {
-                          key: f,
-                          title: ts ? ts.title : String(row[f] ?? "NULL"),
-                          onClick: (e) => {
-                            const v = e.currentTarget.textContent ?? "";
-                            if (navigator.clipboard) navigator.clipboard.writeText(v);
-                          }
-                        }, ts ? ts.text : String(row[f] ?? "NULL"));
-                      })
                     )),
-                    (cur.data?.length ?? 0) > MAX_TBL_ROWS ? h2("tr", null, h2("td", {
-                      colSpan: cur.field.length + 1,
-                      className: `${CSS_NS}muted`
-                    }, `\u4EC5\u663E\u793A\u524D ${MAX_TBL_ROWS} \u884C\uFF08\u5171 ${cur.data.length} \u884C\uFF0C\u5BFC\u51FA\u542B\u5168\u90E8\uFF09`)) : null
+                    h2(
+                      "tbody",
+                      null,
+                      (cur.data ?? []).slice(0, MAX_TBL_ROWS).map((row, ri) => h2(
+                        "tr",
+                        {
+                          key: ri,
+                          "data-sel": selRows.has(ri) ? "" : void 0
+                        },
+                        h2(
+                          "td",
+                          { className: `${CSS_NS}chkCol` },
+                          h2("input", {
+                            type: "checkbox",
+                            checked: selRows.has(ri),
+                            onChange: () => toggleRow(ri),
+                            title: "\u52FE\u9009\u6B64\u884C\uFF0C\u590D\u5236\u4E3A INSERT"
+                          })
+                        ),
+                        cur.field.map((f) => {
+                          const ts = tryFormatTs(f, row[f]);
+                          return h2("td", {
+                            key: f,
+                            title: ts ? ts.title : String(row[f] ?? "NULL"),
+                            onClick: (e) => {
+                              const v = e.currentTarget.textContent ?? "";
+                              if (navigator.clipboard) navigator.clipboard.writeText(v);
+                            }
+                          }, ts ? ts.text : String(row[f] ?? "NULL"));
+                        })
+                      )),
+                      (cur.data?.length ?? 0) > MAX_TBL_ROWS ? h2("tr", null, h2("td", {
+                        colSpan: cur.field.length + 1,
+                        className: `${CSS_NS}muted`
+                      }, `\u4EC5\u663E\u793A\u524D ${MAX_TBL_ROWS} \u884C\uFF08\u5171 ${cur.data.length} \u884C\uFF0C\u5BFC\u51FA\u542B\u5168\u90E8\uFF09`)) : null
+                    )
                   )
                 ),
                 h2(

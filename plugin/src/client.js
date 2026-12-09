@@ -19,7 +19,7 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
 
     const API = '/api/yearning';
     // 面板版本标识：每次构建更新，显示在面板标题处，用于确认加载的是不是最新构建
-    const PANEL_BUILD = 'v1.0.3 (2026-12-08 15:55)';
+    const PANEL_BUILD = 'v1.0.4 (2026-12-09 10:05)';
     const CSS_NS = 'ynp';
 
     // ---------- styles (theme tokens only) ----------
@@ -1036,7 +1036,7 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
                           onChange: () => toggleAll(Math.min(cur.data?.length ?? 0, MAX_TBL_ROWS)),
                           title: '全选/取消全选',
                         })),
-                      cur.field.map((f) => h2('th', { key: f }, f))))),
+                      cur.field.map((f) => h2('th', { key: f }, f)))),
                     h2('tbody', null,
                       (cur.data ?? []).slice(0, MAX_TBL_ROWS).map((row, ri) => h2('tr', {
                         key: ri, 'data-sel': selRows.has(ri) ? '' : undefined,
@@ -1059,7 +1059,7 @@ const { analyzeSqlContext, buildSqlCompletionItems, planFieldLookups } = require
                         }))),
                       (cur.data?.length ?? 0) > MAX_TBL_ROWS ? h2('tr', null, h2('td', {
                         colSpan: cur.field.length + 1, className: `${CSS_NS}muted`,
-                      }, `仅显示前 ${MAX_TBL_ROWS} 行（共 ${cur.data.length} 行，导出含全部）`)) : null)),
+                      }, `仅显示前 ${MAX_TBL_ROWS} 行（共 ${cur.data.length} 行，导出含全部）`)) : null))),
                 h2('div', { className: `${CSS_NS}row` },
                   h2('span', { className: `${CSS_NS}muted` }, `耗时 ${qres?.query_time ?? '-'} ms`),
                   h2('button', {
